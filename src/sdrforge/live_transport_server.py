@@ -388,6 +388,14 @@ class LiveRadioControl:
                     self._pending_pan = None
                     pending_mode = self._pending_mode
                     self._pending_mode = None
+                if decoder is not None and (
+                    pending_mode is not None
+                    or pending is not None
+                    or recenter
+                    or pan is not None
+                ):
+                    decoder.stop()
+                    decoder = None
                 if pending_mode is not None:
                     session.set_demodulation(*pending_mode)
                 if pending is not None:
@@ -409,6 +417,9 @@ class LiveRadioControl:
                     # Asynchronous IQ may contain buffered blocks from the old
                     # center frequency immediately after a hardware retune.
                     if "unexpected source center frequency" in str(exc):
+                        if decoder is not None:
+                            decoder.stop()
+                            decoder = None
                         continue
                     raise
                 if session._discontinuities != discontinuities:
@@ -450,9 +461,12 @@ class LiveRadioControl:
         finally:
             self._audio_stop.set()
             try:
-                if decoder is not None:
-                    decoder.stop()
                 self.capture.stop()
+                if decoder is not None:
+                    try:
+                        decoder.stop()
+                    except TimeoutError as exc:
+                        self._error = str(exc)
             finally:
                 try:
                     session.stop()
