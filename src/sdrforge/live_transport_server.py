@@ -255,6 +255,7 @@ class LiveRadioControl:
         self.simulate = simulate
         self._noaa_recognizer = noaa_recognizer
         self._noaa_forecasts = noaa_forecasts
+        self._retired_noaa_decoder: ManagedNoaaDecoder | None = None
         self.device_serial: str | None = None
         self.audio = LocalAudioSink()
         self._audio_error: str | None = None
@@ -369,6 +370,21 @@ class LiveRadioControl:
         )
         self._thread.start()
 
+    def _retire_noaa(self, decoder: ManagedNoaaDecoder) -> None:
+        try:
+            decoder.stop(timeout=0.0)
+        except TimeoutError:
+            self._retired_noaa_decoder = decoder
+
+    def _noaa_ready(self) -> bool:
+        if self._retired_noaa_decoder is not None:
+            try:
+                self._retired_noaa_decoder.stop(timeout=0.0)
+            except TimeoutError:
+                return False
+            self._retired_noaa_decoder = None
+        return True
+
     def _run(self) -> None:
         session = self._session
         if session is None:
@@ -394,7 +410,7 @@ class LiveRadioControl:
                     or recenter
                     or pan is not None
                 ):
-                    decoder.stop()
+                    self._retire_noaa(decoder)
                     decoder = None
                 if pending_mode is not None:
                     session.set_demodulation(*pending_mode)
@@ -409,7 +425,7 @@ class LiveRadioControl:
                 if pending_mode is not None or pending is not None or centered:
                     self.audio.reset_buffer()
                     if decoder is not None:
-                        decoder.stop()
+                        self._retire_noaa(decoder)
                         decoder = None
                 try:
                     frame = session.read()
@@ -418,14 +434,14 @@ class LiveRadioControl:
                     # center frequency immediately after a hardware retune.
                     if "unexpected source center frequency" in str(exc):
                         if decoder is not None:
-                            decoder.stop()
+                            self._retire_noaa(decoder)
                             decoder = None
                         continue
                     raise
                 if session._discontinuities != discontinuities:
                     discontinuities = session._discontinuities
                     if decoder is not None:
-                        decoder.stop()
+                        self._retire_noaa(decoder)
                         decoder = None
                 if (
                     self._noaa_recognizer is not None
@@ -433,7 +449,7 @@ class LiveRadioControl:
                     and session._demodulation == "NFM"
                     and session.frequency_hz in range(162_400_000, 162_550_001, 25_000)
                 ):
-                    if decoder is None:
+                    if decoder is None and self._noaa_ready():
                         resampler = NoaaPcmResampler()
                         decoder = ManagedNoaaDecoder(
                             self._noaa_recognizer,
@@ -441,9 +457,10 @@ class LiveRadioControl:
                             frequency_hz=session.frequency_hz,
                         )
                         decoder.start()
-                    decoder.feed(resampler.process(frame.audio))
+                    if decoder is not None:
+                        decoder.feed(resampler.process(frame.audio))
                 elif decoder is not None:
-                    decoder.stop()
+                    self._retire_noaa(decoder)
                     decoder = None
                 self.audio.submit_pcm(frame.audio)
                 now = time.monotonic()
@@ -464,7 +481,7 @@ class LiveRadioControl:
                 self.capture.stop()
                 if decoder is not None:
                     try:
-                        decoder.stop()
+                        self._retire_noaa(decoder)
                     except TimeoutError as exc:
                         self._error = str(exc)
             finally:
