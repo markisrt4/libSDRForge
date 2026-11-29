@@ -28,6 +28,8 @@ class AdsbIqAcquisition:
         self.session = AdsbReceiverSession()
         self.samples_processed = 0
         self.processing_seconds = 0.0
+        self.discontinuities = 0
+        self._previous_sequence: int | None = None
 
     def reset(self) -> None:
         """!
@@ -35,6 +37,7 @@ class AdsbIqAcquisition:
         @param self The current instance.
         """
         self._stream.reset()
+        self._previous_sequence = None
 
     def feed(
         self, block: IqBlock, *, on_aircraft: Callable[[Aircraft], object] | None = None
@@ -54,6 +57,14 @@ class AdsbIqAcquisition:
         ):
             self.reset()
             raise ValueError("Invalid ADS-B IQ block configuration")
+        if (
+            block.sequence is not None
+            and self._previous_sequence is not None
+            and block.sequence != self._previous_sequence + 1
+        ):
+            self.reset()
+            self.discontinuities += 1
+        self._previous_sequence = block.sequence
         start = time.perf_counter()
         pairs = np.frombuffer(block.samples, dtype=np.uint8).astype(np.float32)
         pairs = (pairs - 127.5) / 128.0
