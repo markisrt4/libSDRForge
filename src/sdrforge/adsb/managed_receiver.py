@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: MIT
-"""Managed fixed-frequency ADS-B receiver backend."""
+"""!
+@brief Managed fixed-frequency ADS-B receiver backend.
+"""
 
 from threading import Event, Thread
 
