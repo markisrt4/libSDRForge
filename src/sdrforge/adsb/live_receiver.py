@@ -113,7 +113,7 @@ class LiveAdsbReceiver:
             )
         finally:
             if was_running:
-                self._publish(time.monotonic())
+                self._publish(self._last_iq_time)
 
     def _publish(self, now: float) -> None:
         snapshot = self._publisher.capture(
