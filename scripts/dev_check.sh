@@ -33,7 +33,7 @@ run_checks() {
     command -v python
     python -c 'from pathlib import Path; import sdrforge; p = Path(sdrforge.__file__).resolve(); print(p); assert p.is_relative_to(Path("src").resolve()), "Not importing checkout"' || return 1
     # Prefer the validated shared engine; retain compatibility for existing CI.
-    if python -c 'from importlib.metadata import version; assert version("forge-ci") == "0.4.0"' 2>/dev/null; then
+    if python -c 'from importlib.metadata import version; assert version("forge-ci") == "0.4.1"' 2>/dev/null; then
         case "$mode" in
             --lint) forge-ci check -- "$@"; return $? ;;
             --format) forge-ci fix -- "$@"; return $? ;;
