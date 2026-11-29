@@ -1,7 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""Standalone ADS-B diagnostic receiver; requires exclusive hardware access."""
+"""!
+@brief Standalone ADS-B diagnostic receiver; requires exclusive hardware access.
+"""
 
 import argparse
 import json
