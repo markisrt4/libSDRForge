@@ -63,15 +63,16 @@ class ManagedNoaaDecoder:
             raise RuntimeError("NOAA decoder is inactive")
         self._worker.feed(pcm)
 
-    def stop(self) -> None:
-        """! @brief Invalidate publication before draining the transcription worker.
+    def stop(self, *, timeout: float = 5.0) -> None:
+        """! @brief Invalidate publication and discard obsolete transcription audio.
         @param self Instance of this class.
+        @param timeout Maximum wait for active transcription in seconds.
         """
         generation = self._generation
         self._generation = None
         if generation is not None:
             self._forecasts.end_session(generation)
-        self._worker.stop(timeout=5.0, discard_pending=True)
+        self._worker.stop(timeout=timeout, discard_pending=True)
 
     def status(self) -> dict[str, object]:
         """! @brief Return session-local transcription metrics without exposing PCM.
