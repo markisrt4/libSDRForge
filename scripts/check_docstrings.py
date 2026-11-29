@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import ast
 import difflib
+import json
 import re
 from pathlib import Path
 
@@ -39,9 +40,12 @@ def _is_interface(node: ast.ClassDef) -> bool:
     )
 
 
-def _public_symbols(path: Path) -> list[tuple[int, str, ast.AST]]:
+def _public_symbols(path: Path, source: str | None = None) -> list[tuple[int, str, ast.AST]]:
     """Return public symbols plus private interface declarations in *path*."""
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    tree = ast.parse(
+        path.read_text(encoding="utf-8") if source is None else source,
+        filename=str(path),
+    )
     symbols: list[tuple[int, str, ast.AST]] = [(1, "module", tree)]
 
     def visit(
@@ -91,11 +95,13 @@ def _returns_value(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     )
 
 
-def documentation_errors(root: Path = SOURCE_ROOT) -> list[str]:
+def documentation_errors(
+    root: Path = SOURCE_ROOT, *, proposed: dict[Path, str] | None = None
+) -> list[str]:
     """Return source locations for incomplete Doxygen documentation."""
     errors: list[str] = []
     for path in sorted(root.rglob("*.py")):
-        for line, name, node in _public_symbols(path):
+        for line, name, node in _public_symbols(path, (proposed or {}).get(path)):
             docstring = ast.get_docstring(node, clean=False)
             location = f"{path}:{line}: {name}"
             if docstring is None:
@@ -121,13 +127,41 @@ def _without_docstrings(source: str) -> str:
     """Return an AST fingerprint excluding leading documentation strings."""
     tree = ast.parse(source)
     for node in ast.walk(tree):
-        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
-            if ast.get_docstring(node) is not None:
-                del node.body[0]
+        if (
+            isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+            and ast.get_docstring(node) is not None
+        ):
+            del node.body[0]
     return ast.dump(tree, include_attributes=False)
 
 
-def documentation_fixes(path: Path) -> str:
+def _complete_function(
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    content: str,
+    vocabulary: dict[str, str],
+) -> str:
+    """Add descriptions supported by explicit vocabulary or existing prose."""
+    for parameter in _parameters(node):
+        pattern = rf"@param(?:\[[^]]+\])?\s+{re.escape(parameter)}\b"
+        description = vocabulary.get(parameter)
+        if parameter == "self":
+            description = "Instance of this class."
+        elif parameter == "cls":
+            description = "Class receiving the call."
+        if description and re.search(pattern, content) is None:
+            content += f"\n@param {parameter} {description}"
+    if _returns_value(node) and "@return" not in content:
+        match = re.search(r"@brief\s+Returns?\s+([^\n@]+)", content)
+        if match:
+            description = match.group(1).strip()
+            if description:
+                content += f"\n@return {description[0].upper()}{description[1:]}"
+    return content
+
+
+def documentation_fixes(
+    path: Path, vocabulary: dict[str, str] | None = None
+) -> str:
     """Return conservative structural corrections without writing the file."""
     source = path.read_bytes().decode("utf-8")
     lines = source.splitlines(keepends=True)
@@ -139,11 +173,33 @@ def documentation_fixes(path: Path) -> str:
         prefix = lines[line - 1].encode("utf-8")[:column].decode("utf-8")
         return offsets[line - 1] + len(prefix)
 
+    vocabulary = vocabulary or {}
     edits: list[tuple[int, int, str]] = []
     for _, _, node in _public_symbols(path):
         if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         doc = ast.get_docstring(node)
+        if doc is None and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name != "__init__" or not node.body:
+                continue
+            if not all(
+                parameter == "self" or parameter in vocabulary
+                for parameter in _parameters(node)
+            ):
+                continue
+            statement = node.body[0]
+            indent = " " * statement.col_offset
+            if statement.lineno <= node.lineno or not lines[statement.lineno - 1].startswith(indent):
+                continue
+            if lines[statement.lineno - 1][:statement.col_offset] != indent:
+                continue
+            content = _complete_function(node, "! @brief Initialize the instance.", vocabulary)
+            newline = "\r\n" if "\r\n" in source else "\n"
+            replacement = '"""' + content.replace("\n", newline + indent)
+            replacement += newline + indent + '"""' + newline + indent
+            start = offset(statement.lineno, statement.col_offset)
+            edits.append((start, start, replacement))
+            continue
         if not doc or not doc.strip("! \n\t"):
             continue
         statement = node.body[0]
@@ -165,11 +221,7 @@ def documentation_fixes(path: Path) -> str:
             if description and not description.startswith(("@", "\\")):
                 content = "! @brief " + description
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            for parameter in _parameters(node):
-                pattern = rf"@param(?:\[[^]]+\])?\s+{re.escape(parameter)}\b"
-                if parameter in {"self", "cls"} and re.search(pattern, content) is None:
-                    description = "Instance of this class." if parameter == "self" else "Class receiving the call."
-                    content += f"\n@param {parameter} {description}"
+            content = _complete_function(node, content, vocabulary)
         if content == doc:
             continue
         indent = " " * statement.col_offset
@@ -186,12 +238,17 @@ def documentation_fixes(path: Path) -> str:
     return source
 
 
-def apply_fixes(root: Path, *, preview: bool = False) -> int:
+def apply_fixes(
+    root: Path, *, preview: bool = False, vocabulary: dict[str, str] | None = None,
+    proposed: dict[Path, str] | None = None,
+) -> int:
     """Preview or write verified docstring-only changes."""
     changed = 0
     for path in sorted(root.rglob("*.py")):
         original = path.read_bytes().decode("utf-8")
-        corrected = documentation_fixes(path)
+        corrected = documentation_fixes(path, vocabulary)
+        if proposed is not None:
+            proposed[path] = corrected
         if corrected == original:
             continue
         changed += 1
@@ -213,11 +270,24 @@ def main() -> int:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--fix', action='store_true', help='Apply safe structural fixes')
     mode.add_argument('--diff', action='store_true', help='Preview safe structural fixes')
+    parser.add_argument("--vocabulary", type=Path, help="JSON parameter descriptions")
     args = parser.parse_args()
+    vocabulary: dict[str, str] = {}
+    if args.vocabulary:
+        vocabulary = json.loads(args.vocabulary.read_text(encoding="utf-8"))
+        if not isinstance(vocabulary, dict) or not all(
+            isinstance(key, str) and isinstance(value, str) and value.strip()
+            and not any(char in value for char in ('\\n', '\\r', '\\\\', '"', '@'))
+            for key, value in vocabulary.items()
+        ):
+            parser.error("Vocabulary must map names to plain single-line descriptions")
+    proposed: dict[Path, str] = {}
     if args.fix or args.diff:
-        changed = apply_fixes(SOURCE_ROOT, preview=args.diff)
+        changed = apply_fixes(
+            SOURCE_ROOT, preview=args.diff, vocabulary=vocabulary, proposed=proposed
+        )
         print(f'{changed} file(s) with safe documentation corrections.')
-    errors = documentation_errors()
+    errors = documentation_errors(proposed=proposed if args.diff else None)
     if not errors:
         print("All non-private Python symbols have complete Doxygen documentation.")
         return 0
