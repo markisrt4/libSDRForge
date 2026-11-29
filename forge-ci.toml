@@ -6,6 +6,9 @@ doxygen_root = "src/sdrforge"
 termux_no_deps = true
 
 [documentation]
+markdown_links = true
+mermaid_legends = true
+mermaid_legend_class = "forge-diagram-legend"
 doxygen_generate = true
 doxygen_version = "1.15.0"
 doxygen_config = "Doxyfile"
@@ -19,3 +22,9 @@ verbose = true
 persist_logs = true
 clipboard_on_failure = true
 retention_days = 30
+
+[quality]
+module_root = "src/sdrforge"
+max_module_lines = 500
+module_exceptions = "forge-ci-exceptions.toml"
+stages = ["check", "types", "docs", "size", "test", "build"]

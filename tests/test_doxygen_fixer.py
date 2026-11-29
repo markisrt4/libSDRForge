@@ -3,9 +3,7 @@
 from pathlib import Path
 from runpy import run_path
 
-_TOOL = run_path(
-    str(Path(__file__).resolve().parents[1] / "scripts/check_docstrings.py")
-)
+_TOOL = run_path(str(Path(__file__).resolve().parents[1] / "scripts/check_docstrings.py"))
 fix = _TOOL["documentation_fixes"]
 apply = _TOOL["apply_fixes"]
 errors = _TOOL["documentation_errors"]

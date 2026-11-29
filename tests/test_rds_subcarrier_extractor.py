@@ -36,10 +36,7 @@ class RdsSubcarrierExtractorTest(unittest.TestCase):
         samples = multiplex(count=53_217)
         expected = RdsSubcarrierExtractor().process(samples)
         extractor = RdsSubcarrierExtractor()
-        pieces = [
-            extractor.process(samples[i : i + 1237])
-            for i in range(0, len(samples), 1237)
-        ]
+        pieces = [extractor.process(samples[i : i + 1237]) for i in range(0, len(samples), 1237)]
         np.testing.assert_allclose(np.concatenate(pieces), expected, atol=1e-5)
 
     def test_reset_restores_initial_state(self):

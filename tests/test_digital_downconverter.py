@@ -17,9 +17,7 @@ CENTER = 104_300_000
 def synthetic_block(count: int = 48_000) -> IqBlock:
     t = np.arange(count) / RATE
     # Two independent stations, separated by 400 kHz.
-    iq = 0.30 * np.exp(2j * np.pi * 100_000 * t) + 0.30 * np.exp(
-        2j * np.pi * -300_000 * t
-    )
+    iq = 0.30 * np.exp(2j * np.pi * 100_000 * t) + 0.30 * np.exp(2j * np.pi * -300_000 * t)
     packed = np.empty(count * 2, dtype=np.uint8)
     packed[::2] = np.clip(np.rint(127.5 + 127.5 * iq.real), 0, 255).astype(np.uint8)
     packed[1::2] = np.clip(np.rint(127.5 + 127.5 * iq.imag), 0, 255).astype(np.uint8)

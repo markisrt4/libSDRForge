@@ -43,13 +43,11 @@ def synthesize_iq(
         base = 20 + index * (120 + gap_us)
         for offset in (0, 1, 3.5, 4.5):
             pulse(base + offset)
-        for bit_index, bit in enumerate(
-            np.unpackbits(np.frombuffer(frame, dtype=np.uint8))
-        ):
+        for bit_index, bit in enumerate(np.unpackbits(np.frombuffer(frame, dtype=np.uint8))):
             pulse(base + 8 + bit_index + (0.0 if bit else 0.5))
     if noise:
         rng = np.random.default_rng(seed)
-        signal += (
-            noise * (rng.standard_normal(length) + 1j * rng.standard_normal(length))
-        ).astype(np.complex64)
+        signal += (noise * (rng.standard_normal(length) + 1j * rng.standard_normal(length))).astype(
+            np.complex64
+        )
     return signal

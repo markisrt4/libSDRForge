@@ -116,9 +116,7 @@ def test_audio_sink_mute_remains_responsive_during_blocked_output(monkeypatch) -
         def close(self) -> None:
             pass
 
-    monkeypatch.setitem(
-        sys.modules, "sounddevice", SimpleNamespace(OutputStream=BlockingStream)
-    )
+    monkeypatch.setitem(sys.modules, "sounddevice", SimpleNamespace(OutputStream=BlockingStream))
     sink = LocalAudioSink(sample_rate=100)
     with ThreadPoolExecutor(max_workers=2) as executor:
         writer = executor.submit(sink.write, np.ones((64, 1), dtype=np.float32))

@@ -152,9 +152,7 @@ class LocalAudioSink:
                 try:
                     import sounddevice as sd
                 except ImportError as exc:
-                    raise RuntimeError(
-                        "Linux audio requires libsdrforge[audio]"
-                    ) from exc
+                    raise RuntimeError("Linux audio requires libsdrforge[audio]") from exc
                 try:
                     self._stream = sd.OutputStream(
                         samplerate=self._sample_rate,

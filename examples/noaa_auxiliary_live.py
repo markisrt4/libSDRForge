@@ -47,9 +47,7 @@ class ExclusiveWeatherProbeSession:
         self.require_weather()
         if self.wav is not None:
             samples = np.asarray(pcm, dtype=np.float32)
-            self.wav.writeframes(
-                (np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes()
-            )
+            self.wav.writeframes((np.clip(samples, -1, 1) * 32767).astype("<i2").tobytes())
         self.transcriber.feed(pcm)
 
 
@@ -135,13 +133,9 @@ def run_probe(args, usb_fd, stack, stream):
         pipeline, publish_transcript, segment_seconds=args.segment_seconds
     )
     source = RtlSdrSource(usb_fd=usb_fd, acquisition_mode="async")
-    session = ExclusiveWeatherProbeSession(
-        source, transcriber, args.frequency_hz, wav=wav
-    )
+    session = ExclusiveWeatherProbeSession(source, transcriber, args.frequency_hz, wav=wav)
     bridge = AuxiliaryNoaaIqBridge(session)
-    pump = AuxiliaryNoaaSourcePump(
-        source, bridge, weather_frequency_hz=args.frequency_hz
-    )
+    pump = AuxiliaryNoaaSourcePump(source, bridge, weather_frequency_hz=args.frequency_hz)
     opened = False
     started = False
     worker_started = False
@@ -178,9 +172,7 @@ def run_probe(args, usb_fd, stack, stream):
                     "iq_blocks": pump.blocks,
                     "pcm_samples": pump.samples,
                     "pcm_peak": round(bridge.pcm_peak, 6),
-                    "pcm_rms": round(
-                        math.sqrt(bridge.pcm_sum_squares / max(1, pump.samples)), 6
-                    ),
+                    "pcm_rms": round(math.sqrt(bridge.pcm_sum_squares / max(1, pump.samples)), 6),
                     "pcm_clipped_samples": bridge.pcm_clipped_samples,
                     "processed_segments": transcriber.processed_segments,
                     "dropped_segments": transcriber.dropped_segments,

@@ -15,17 +15,11 @@ def am_signal(count: int = 120_000, depth: float = 0.6) -> bytes:
     rate = 2_400_000
     t = np.arange(count) / rate
     carrier = (
-        0.55
-        * (1 + depth * np.sin(2 * np.pi * 1_000 * t))
-        * np.exp(1j * 2 * np.pi * 2_000 * t)
+        0.55 * (1 + depth * np.sin(2 * np.pi * 1_000 * t)) * np.exp(1j * 2 * np.pi * 2_000 * t)
     )
     packed = np.empty(count * 2, dtype=np.uint8)
-    packed[::2] = np.clip(np.rint(127.5 + 127.5 * carrier.real), 0, 255).astype(
-        np.uint8
-    )
-    packed[1::2] = np.clip(np.rint(127.5 + 127.5 * carrier.imag), 0, 255).astype(
-        np.uint8
-    )
+    packed[::2] = np.clip(np.rint(127.5 + 127.5 * carrier.real), 0, 255).astype(np.uint8)
+    packed[1::2] = np.clip(np.rint(127.5 + 127.5 * carrier.imag), 0, 255).astype(np.uint8)
     return packed.tobytes()
 
 
@@ -42,9 +36,7 @@ class AmMonoDemodulatorTest(unittest.TestCase):
         narrow = AmMonoDemodulator(channel_bandwidth_hz=6_000)
         wide = AmMonoDemodulator(channel_bandwidth_hz=25_000)
         frequency = [8_000]
-        narrow_response = signal.sosfreqz(narrow._rf_sos, worN=frequency, fs=2_400_000)[
-            1
-        ]
+        narrow_response = signal.sosfreqz(narrow._rf_sos, worN=frequency, fs=2_400_000)[1]
         wide_response = signal.sosfreqz(wide._rf_sos, worN=frequency, fs=2_400_000)[1]
         self.assertLess(abs(narrow_response[0]), abs(wide_response[0]) * 0.1)
 
@@ -53,9 +45,7 @@ class AmMonoDemodulatorTest(unittest.TestCase):
             AmMonoDemodulator(channel_bandwidth_hz=1_234)
 
     def test_am_tone_recovery(self) -> None:
-        audio = AmMonoDemodulator().process(
-            IqBlock(am_signal(), 125_000_000, 2_400_000, 1)
-        )
+        audio = AmMonoDemodulator().process(IqBlock(am_signal(), 125_000_000, 2_400_000, 1))
         self.assertEqual(len(audio), 2400)
         self.assertGreater(float(np.std(audio[500:])), 0.01)
         spectrum = np.abs(np.fft.rfft(audio[500:]))

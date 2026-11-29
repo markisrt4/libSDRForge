@@ -38,9 +38,7 @@ def inspect(path: Path, seconds: float) -> None:
     processed = 0
     max_samples = round(seconds * 2_400_000)
     pending = np.empty(0, dtype=np.float32)
-    gaps = iter(
-        sorted(metadata.get("gaps", []), key=lambda item: item["sample_offset"])
-    )
+    gaps = iter(sorted(metadata.get("gaps", []), key=lambda item: item["sample_offset"]))
     next_gap = next(gaps, None)
     with path.open("rb") as stream:
         while processed < max_samples:
@@ -85,13 +83,9 @@ def inspect(path: Path, seconds: float) -> None:
     def db(value: float) -> float:
         return float(10 * np.log10(max(value, 1e-30)))
 
-    def excess(
-        target: tuple[float, float], neighbors: list[tuple[float, float]]
-    ) -> float:
+    def excess(target: tuple[float, float], neighbors: list[tuple[float, float]]) -> float:
         target_width = target[1] - target[0]
-        noise_density = sum(band(*r) for r in neighbors) / sum(
-            b - a for a, b in neighbors
-        )
+        noise_density = sum(band(*r) for r in neighbors) / sum(b - a for a, b in neighbors)
         return db(band(*target) / (noise_density * target_width + 1e-30))
 
     # Broadband RDS is BPSK: its center may be suppressed. Compare total band

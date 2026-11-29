@@ -30,9 +30,7 @@ def request(base: str, path: str, payload: dict[str, object] | None = None) -> d
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="http://127.0.0.1:5570")
-    parser.add_argument(
-        "--frequency", type=int, help="Tune in Hz (changes receiver state)"
-    )
+    parser.add_argument("--frequency", type=int, help="Tune in Hz (changes receiver state)")
     parser.add_argument("--mode", choices=("FM", "NFM", "WFM", "AM"))
     parser.add_argument("--bandwidth", type=int, default=200_000)
     parser.add_argument("--start", action="store_true", help="Start receiver")

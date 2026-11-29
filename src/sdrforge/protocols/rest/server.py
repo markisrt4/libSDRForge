@@ -155,19 +155,13 @@ class RestControlHandler(BaseHTTPRequestHandler):
                         "running": getattr(receiver, "running", False),
                         "starting": getattr(receiver, "starting", False),
                         "startup_error": getattr(receiver, "startup_error", None),
-                        "startup_elapsed_ms": getattr(
-                            receiver, "startup_elapsed_ms", None
-                        ),
-                        "startup_duration_ms": getattr(
-                            receiver, "startup_duration_ms", None
-                        ),
+                        "startup_elapsed_ms": getattr(receiver, "startup_elapsed_ms", None),
+                        "startup_duration_ms": getattr(receiver, "startup_duration_ms", None),
                         "mode": mode,
                         "bandwidth_hz": bandwidth,
                         "signal_strength": receiver.get_signal_strength(),
                         "snr": receiver.get_snr(),
-                        "rds": (
-                            rds_status() if callable(rds_status) else receiver.get_rds()
-                        ),
+                        "rds": (rds_status() if callable(rds_status) else receiver.get_rds()),
                     },
                 )
             else:
@@ -314,9 +308,7 @@ class RestControlHandler(BaseHTTPRequestHandler):
             return
         try:
             if self.path == "/v1/rf/config":
-                self._receiver_mutation(
-                    receiver.set_rf_configuration, self._read_json()
-                )
+                self._receiver_mutation(receiver.set_rf_configuration, self._read_json())
             elif self.path == "/v1/receiver/pan":
                 pan = getattr(receiver, "pan_acquisition", None)
                 if not callable(pan):

@@ -49,9 +49,7 @@ class RdsReliabilityIntegrationTest(unittest.TestCase):
     def test_channel_reset_preserves_station_but_retune_clears(self):
         receiver = MultiModeRadioReceiver(stereo_wfm=True, rds_wfm=True)
         receiver.add_channel(RadioChannel("fm", 104_300_000, "WFM"))
-        receiver._decoders["fm"]._rds._metadata.process(
-            RdsGroup(0x7ADA, 0, 0, 0x574F, False)
-        )
+        receiver._decoders["fm"]._rds._metadata.process(RdsGroup(0x7ADA, 0, 0, 0x574F, False))
         receiver.reset(preserve_metadata=True)
         self.assertEqual(receiver.rds_status["fm"].metadata.pi, 0x7ADA)
         receiver.retune_channel("fm", 104_700_000)

@@ -84,9 +84,7 @@ class FmStereoDecoder:
             raise ValueError("expected one-dimensional FM multiplex")
         if not len(samples):
             return np.empty((0, 2), dtype=np.float32)
-        pilot, self._pilot_state = signal.sosfilt(
-            self._pilot_sos, samples, zi=self._pilot_state
-        )
+        pilot, self._pilot_state = signal.sosfilt(self._pilot_sos, samples, zi=self._pilot_state)
         indices = np.arange(len(samples), dtype=np.float64) + self._sample_index
         oscillator = np.exp(-2j * np.pi * 19_000 * indices / 240_000)
         # Complex pilot reference with an exponential smoothing loop.
@@ -117,9 +115,7 @@ class FmStereoDecoder:
         # filter's phase at 19 kHz must be accounted for by calibration.
         phase = np.angle(smooth) + self._pilot_phase_correction
         carrier = np.cos(2 * (2 * np.pi * 19_000 * indices / 240_000 + phase))
-        summed, self._sum_state = signal.sosfilt(
-            self._audio_sos, samples, zi=self._sum_state
-        )
+        summed, self._sum_state = signal.sosfilt(self._audio_sos, samples, zi=self._sum_state)
         difference, self._difference_state = signal.sosfilt(
             self._difference_sos, samples * (2 * carrier), zi=self._difference_state
         )
@@ -127,17 +123,13 @@ class FmStereoDecoder:
         difference = difference[self._phase :: 5] * blend[self._phase :: 5]
         self._phase = (self._phase - len(samples)) % 5
         self._sample_index = (self._sample_index + len(samples)) % 240_000
-        channels = np.column_stack(
-            ((summed + difference) * 0.5, (summed - difference) * 0.5)
-        )
+        channels = np.column_stack(((summed + difference) * 0.5, (summed - difference) * 0.5))
         output = np.empty_like(channels)
         for index in range(2):
-            output[:, index], self._deemphasis_state[index : index + 1] = (
-                signal.lfilter(
-                    [self._alpha],
-                    [1, -(1 - self._alpha)],
-                    channels[:, index],
-                    zi=self._deemphasis_state[index : index + 1],
-                )
+            output[:, index], self._deemphasis_state[index : index + 1] = signal.lfilter(
+                [self._alpha],
+                [1, -(1 - self._alpha)],
+                channels[:, index],
+                zi=self._deemphasis_state[index : index + 1],
             )
         return cast(np.ndarray, np.clip(output, -1, 1).astype(np.float32))

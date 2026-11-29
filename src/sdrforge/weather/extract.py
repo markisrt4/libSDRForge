@@ -8,9 +8,7 @@ import re
 
 from .models import SameAlert, WeatherObservation
 
-_DIRECTIONS = (
-    r"(?:northeast|northwest|southeast|southwest|north|south|east|west|variable)"
-)
+_DIRECTIONS = r"(?:northeast|northwest|southeast|southwest|north|south|east|west|variable)"
 _ONES = {
     word: value
     for value, word in enumerate(
@@ -40,15 +38,12 @@ _TENS = {
     for word, value in zip(
         ("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"),
         range(20, 100, 10),
+        strict=False,
     )
 }
 _NUMBER_WORDS = _ONES | _TEENS | _TENS
 _SPOKEN_NUMBER = (
-    r"(?:-?\d{1,3}|(?:"
-    + "|".join(_NUMBER_WORDS)
-    + r")(?:[ -](?:"
-    + "|".join(_ONES)
-    + r"))?)"
+    r"(?:-?\d{1,3}|(?:" + "|".join(_NUMBER_WORDS) + r")(?:[ -](?:" + "|".join(_ONES) + r"))?)"
 )
 
 

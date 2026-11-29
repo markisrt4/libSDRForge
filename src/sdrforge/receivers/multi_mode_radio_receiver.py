@@ -153,11 +153,7 @@ class MultiModeRadioReceiver:
         mode = config.mode.upper()
         if mode not in self._DEMODULATORS:
             raise ValueError(f"unsupported radio mode: {config.mode}")
-        bandwidth = (
-            self._BANDWIDTHS[mode]
-            if config.bandwidth_hz is None
-            else config.bandwidth_hz
-        )
+        bandwidth = self._BANDWIDTHS[mode] if config.bandwidth_hz is None else config.bandwidth_hz
         if mode == "WFM" and bandwidth < 150_000:
             raise ValueError("WFM channel bandwidth must be at least 150 kHz")
         channel = VirtualChannel(
@@ -167,9 +163,7 @@ class MultiModeRadioReceiver:
             output_rate_hz=240_000,
         )
         self._manager.add_channel(channel)
-        self._configs[config.name] = RadioChannel(
-            config.name, config.frequency_hz, mode, bandwidth
-        )
+        self._configs[config.name] = RadioChannel(config.name, config.frequency_hz, mode, bandwidth)
         decoder_type = (
             ChannelizedStereoWbfmDemodulator
             if mode == "WFM" and self._stereo_wfm
@@ -203,9 +197,7 @@ class MultiModeRadioReceiver:
         """
         self._manager.retune_channel(name, frequency_hz)
         old = self._configs[name]
-        self._configs[name] = RadioChannel(
-            old.name, frequency_hz, old.mode, old.bandwidth_hz
-        )
+        self._configs[name] = RadioChannel(old.name, frequency_hz, old.mode, old.bandwidth_hz)
         self._decoders[name].reset()
         self._telemetry.pop(name, None)
 
@@ -239,6 +231,5 @@ class MultiModeRadioReceiver:
             for name, samples in iq_by_channel.items()
         }
         return {
-            name: self._decoders[name].process(samples)
-            for name, samples in iq_by_channel.items()
+            name: self._decoders[name].process(samples) for name, samples in iq_by_channel.items()
         }

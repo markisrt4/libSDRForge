@@ -30,9 +30,7 @@ def service(tmp_path):
 
 
 def test_save_and_reload(service, tmp_path):
-    preset = service.save(
-        profile_key="fm_radio", label="  Favorite  ", frequency_hz=104300000
-    )
+    preset = service.save(profile_key="fm_radio", label="  Favorite  ", frequency_hz=104300000)
     assert preset.label == "Favorite"
     assert preset.origin == "user"
     assert service.list_presets(owner="default") == (preset,)

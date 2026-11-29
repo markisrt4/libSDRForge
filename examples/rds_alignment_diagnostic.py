@@ -67,11 +67,7 @@ def analyze_bits(bits: list[int], valid: list[bool]) -> dict:
                 (
                     (name, match)
                     for name in names
-                    if (
-                        match := inspect_block(
-                            bits[pos : pos + 26], valid[pos : pos + 26], name
-                        )
-                    )
+                    if (match := inspect_block(bits[pos : pos + 26], valid[pos : pos + 26], name))
                     is not None
                 ),
                 None,
@@ -80,9 +76,7 @@ def analyze_bits(bits: list[int], valid: list[bool]) -> dict:
                 blocks.append({"offset": "/".join(names), "status": "missing"})
             else:
                 name, (data, erasures) = result
-                blocks.append(
-                    {"offset": name, "data": f"0x{data:04X}", "erasures": erasures}
-                )
+                blocks.append({"offset": name, "data": f"0x{data:04X}", "erasures": erasures})
                 matched += 1
                 corrected += erasures
         counts[f"anchors_with_{matched}_matching_blocks"] += 1
@@ -117,10 +111,7 @@ def analyze_bits(bits: list[int], valid: list[bool]) -> dict:
 
 def run(path: Path, seconds: float) -> None:
     meta = json.loads(path.with_suffix(path.suffix + ".json").read_text())
-    if (
-        meta.get("format") != "rtl_u8_interleaved_iq"
-        or meta.get("sample_rate_hz") != 2_400_000
-    ):
+    if meta.get("format") != "rtl_u8_interleaved_iq" or meta.get("sample_rate_hz") != 2_400_000:
         raise ValueError("expected RTL 2.4 MSPS U8 recording")
     center = int(meta["center_frequency_hz"])
     ddc, fm = DigitalDownconverter(), FmMultiplexDiscriminator()
@@ -150,7 +141,7 @@ def run(path: Path, seconds: float) -> None:
             )
             multiplex = fm.process(ddc.process(iq, center))
             halves = timing.process(carrier.process(extractor.process(multiplex)))
-            for decoder, (bits_out, valid_out) in zip(decoders, collected):
+            for decoder, (bits_out, valid_out) in zip(decoders, collected, strict=False):
                 bits, valid = decoder.process(halves)
                 bits_out.extend(int(b) for b in bits)
                 valid_out.extend(bool(v) for v in valid)

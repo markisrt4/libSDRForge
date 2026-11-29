@@ -39,7 +39,5 @@ class ManagedNoaaPcmSession:
         @param self Instance of this class.
         @param pcm Normalized mono PCM samples.
         """
-        if not self._runtime.feed_weather_pcm(
-            pcm, self._frequency_hz, generation=self._generation
-        ):
+        if not self._runtime.feed_weather_pcm(pcm, self._frequency_hz, generation=self._generation):
             raise RuntimeError("NOAA PCM acquisition is no longer authorized")

@@ -48,9 +48,7 @@ class FmStereoDecoderTest(unittest.TestCase):
         chunked.process(warmup)
         self.assertTrue(whole.stereo_locked)
         expected = whole.process(payload)
-        pieces = [
-            chunked.process(payload[i : i + 1237]) for i in range(0, len(payload), 1237)
-        ]
+        pieces = [chunked.process(payload[i : i + 1237]) for i in range(0, len(payload), 1237)]
         np.testing.assert_allclose(np.concatenate(pieces), expected, atol=1e-5)
 
     def test_pilot_loss_returns_to_dual_mono(self):

@@ -57,9 +57,7 @@ class RdsMetadataDecoderTest(unittest.TestCase):
             result = decoder.process(rt(i, segment, version_b=True))
         self.assertEqual(result.radio_text, "HI!!")
         self.assertIsNone(decoder.process(rt(0, "NO", ab=1, version_b=True)).radio_text)
-        self.assertEqual(
-            decoder.process(rt(1, "\r ", ab=1, version_b=True)).radio_text, "NO"
-        )
+        self.assertEqual(decoder.process(rt(1, "\r ", ab=1, version_b=True)).radio_text, "NO")
 
     def test_partial_text_is_not_published(self):
         decoder = RdsMetadataDecoder()

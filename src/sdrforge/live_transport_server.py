@@ -98,9 +98,7 @@ class IqCapture:
                 raise ValueError("capture file already exists")
             self._queue = queue.Queue(maxsize=64)
             self._remaining = duration_seconds * sample_rate_hz
-            self._deadline = (
-                time.monotonic() + duration_seconds + max(10, duration_seconds // 2)
-            )
+            self._deadline = time.monotonic() + duration_seconds + max(10, duration_seconds // 2)
             self._status = {
                 "state": "capturing",
                 "filename": str(path),
@@ -144,9 +142,7 @@ class IqCapture:
                 try:
                     self._queue.put_nowait(block.samples[: count * 2])
                 except queue.Full:
-                    self._status["dropped_blocks"] = (
-                        cast(int, self._status["dropped_blocks"]) + 1
-                    )
+                    self._status["dropped_blocks"] = cast(int, self._status["dropped_blocks"]) + 1
                 self._remaining -= count
             if self._remaining <= 0:
                 self._finish_locked("complete")
@@ -197,17 +193,14 @@ class IqCapture:
                     output.write(samples)
                     with self._lock:
                         self._status["samples_written"] = (
-                            cast(int, self._status["samples_written"])
-                            + len(samples) // 2
+                            cast(int, self._status["samples_written"]) + len(samples) // 2
                         )
             with self._lock:
                 self._status["complete"] = (
                     self._status.get("stop_reason") == "complete"
                     and self._status["dropped_blocks"] == 0
                 )
-                self._status["state"] = (
-                    "complete" if self._status["complete"] else "incomplete"
-                )
+                self._status["state"] = "complete" if self._status["complete"] else "incomplete"
                 self._status["finished_at_ns"] = time.time_ns()
                 metadata = dict(self._status)
             path.with_suffix(".json").write_text(json.dumps(metadata, indent=2) + "\n")
@@ -280,10 +273,7 @@ class LiveRadioControl:
                 os.environ.get(
                     "SDRFORGE_CAPTURE_DIR",
                     str(
-                        Path(
-                            os.environ.get("XDG_DATA_HOME")
-                            or Path.home() / ".local/share"
-                        )
+                        Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
                         / "sdrforge/captures"
                     ),
                 )
@@ -350,8 +340,7 @@ class LiveRadioControl:
             session.start()
         except Exception as exc:
             self._hardware_released = (
-                self.simulate
-                or getattr(session.source, "hardware_released", False) is True
+                self.simulate or getattr(session.source, "hardware_released", False) is True
             )
             if not self._hardware_released:
                 self._release_error = str(exc)
@@ -365,9 +354,7 @@ class LiveRadioControl:
         self._audio_thread.start()
         self._error = None
         self._stop.clear()
-        self._thread = threading.Thread(
-            target=self._run, name="sdrforge-radio", daemon=True
-        )
+        self._thread = threading.Thread(target=self._run, name="sdrforge-radio", daemon=True)
         self._thread.start()
 
     def _retire_noaa(self, decoder: ManagedNoaaDecoder) -> None:
@@ -405,10 +392,7 @@ class LiveRadioControl:
                     pending_mode = self._pending_mode
                     self._pending_mode = None
                 if decoder is not None and (
-                    pending_mode is not None
-                    or pending is not None
-                    or recenter
-                    or pan is not None
+                    pending_mode is not None or pending is not None or recenter or pan is not None
                 ):
                     self._retire_noaa(decoder)
                     decoder = None
@@ -488,8 +472,7 @@ class LiveRadioControl:
                 try:
                     session.stop()
                     self._hardware_released = (
-                        self.simulate
-                        or getattr(session.source, "hardware_released", False) is True
+                        self.simulate or getattr(session.source, "hardware_released", False) is True
                     )
                     if not self._hardware_released:
                         self._release_error = "Native receiver release is unconfirmed"
@@ -565,9 +548,7 @@ class LiveRadioControl:
             "release_error": self._release_error,
         }
 
-    def start_iq_capture(
-        self, duration_seconds: int, filename: str
-    ) -> dict[str, object]:
+    def start_iq_capture(self, duration_seconds: int, filename: str) -> dict[str, object]:
         """! @brief Start recording IQ from an active receiver.
         @param self Instance.
         @param duration_seconds Requested recording duration in seconds.
@@ -589,9 +570,7 @@ class LiveRadioControl:
             gain_db=self.gain_db,
         )
 
-    def start_automated_iq_capture(
-        self, duration_seconds: int, filename: str
-    ) -> dict[str, object]:
+    def start_automated_iq_capture(self, duration_seconds: int, filename: str) -> dict[str, object]:
         """! @brief Start the receiver if needed and record IQ asynchronously.
         @param self Instance.
         @param duration_seconds Requested recording duration in seconds.
@@ -617,15 +596,10 @@ class LiveRadioControl:
                 raise RuntimeError("IQ capture already active")
             if (
                 self.capture.directory.joinpath(filename).exists()
-                or self.capture.directory.joinpath(filename)
-                .with_suffix(".json")
-                .exists()
+                or self.capture.directory.joinpath(filename).with_suffix(".json").exists()
             ):
                 raise ValueError("capture file already exists")
-        if (
-            self._auto_capture_thread is not None
-            and self._auto_capture_thread.is_alive()
-        ):
+        if self._auto_capture_thread is not None and self._auto_capture_thread.is_alive():
             raise RuntimeError("automated IQ capture already active")
         owned = not manager.running and not manager.starting
         if owned:
@@ -761,9 +735,7 @@ class LiveRadioControl:
         if type(rate) is not int or rate != 2_400_000:
             raise ValueError("WBFM DSP currently requires 2400000 samples/sec")
         if gain is not None and (
-            not isinstance(gain, (int, float))
-            or isinstance(gain, bool)
-            or not 0 <= gain <= 50
+            not isinstance(gain, (int, float)) or isinstance(gain, bool) or not 0 <= gain <= 50
         ):
             raise ValueError("gain_db must be null or between 0 and 50")
         if type(agc) is not bool:
@@ -911,9 +883,7 @@ def main() -> int:
     """
     load_region_environment()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--frequency", type=float, default=104.3, help="Tuning frequency in MHz"
-    )
+    parser.add_argument("--frequency", type=float, default=104.3, help="Tuning frequency in MHz")
     parser.add_argument(
         "--mode",
         choices=("WFM", "NFM", "AM"),
@@ -924,12 +894,8 @@ def main() -> int:
     parser.add_argument("--warmup", type=float, default=2.0)
     parser.add_argument("--no-rds", action="store_true")
     parser.add_argument("--noaa-model", default=os.environ.get("SDRFORGE_NOAA_MODEL"))
-    parser.add_argument(
-        "--vosk-library", default=os.environ.get("SDRFORGE_VOSK_LIBRARY")
-    )
-    parser.add_argument(
-        "--simulate", action="store_true", help="Use synthetic IQ; no USB needed"
-    )
+    parser.add_argument("--vosk-library", default=os.environ.get("SDRFORGE_VOSK_LIBRARY"))
+    parser.add_argument("--simulate", action="store_true", help="Use synthetic IQ; no USB needed")
     parser.add_argument("--rest-port", type=int, default=5570)
     parser.add_argument(
         "--radio-root",
@@ -970,9 +936,7 @@ def main() -> int:
 
     def server_alive() -> bool:
         try:
-            with urllib.request.urlopen(
-                base_url + "/v1/health", timeout=0.7
-            ) as response:
+            with urllib.request.urlopen(base_url + "/v1/health", timeout=0.7) as response:
                 payload = json.load(response)
                 return (
                     response.status == 200
@@ -1047,9 +1011,7 @@ def main() -> int:
                     break
                 time.sleep(0.25)
             else:
-                print(
-                    "Existing server did not shut down within ten seconds.", flush=True
-                )
+                print("Existing server did not shut down within ten seconds.", flush=True)
                 return 1
             for _ in range(80):
                 if ports_available():
@@ -1088,9 +1050,7 @@ def main() -> int:
         try:
             stream.start()
         except RuntimeError as exc:
-            print(
-                f"Cannot start ZMQ telemetry at {args.zmq_endpoint}: {exc}", flush=True
-            )
+            print(f"Cannot start ZMQ telemetry at {args.zmq_endpoint}: {exc}", flush=True)
             print("Inspect listeners with: sudo ss -ltnp", flush=True)
             return 1
         stack.callback(stream.stop)

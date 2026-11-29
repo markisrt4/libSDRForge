@@ -136,9 +136,7 @@ class AuxiliaryReceiverRuntime:
                 self.receiver.set_mode(
                     profile.mode, profile.bandwidth_hz, token=self._acquisition_token
                 )
-                self.receiver.set_frequency(
-                    decision.frequency_hz, token=self._acquisition_token
-                )
+                self.receiver.set_frequency(decision.frequency_hz, token=self._acquisition_token)
                 self._decoder_service = decision.service
                 if self.on_start is not None:
                     self.on_start(decision.service)
@@ -146,9 +144,7 @@ class AuxiliaryReceiverRuntime:
                     decision.service is ReceiverService.WEATHER
                     and self._noaa_decoder_factory is not None
                 ):
-                    self._noaa_decoder = self._noaa_decoder_factory(
-                        decision.frequency_hz
-                    )
+                    self._noaa_decoder = self._noaa_decoder_factory(decision.frequency_hz)
                     self._noaa_decoder.start()
                     self._weather_generation += 1
             except Exception as exc:
@@ -159,7 +155,9 @@ class AuxiliaryReceiverRuntime:
                     try:
                         self._stop_decoder()
                     except Exception as cleanup_exc:  # noqa: BLE001 - preserve original startup error
-                        self._error += f"; cleanup failed: {type(cleanup_exc).__name__}: {cleanup_exc}"
+                        self._error += (
+                            f"; cleanup failed: {type(cleanup_exc).__name__}: {cleanup_exc}"
+                        )
                 raise
             self._applied = target
             self._error = None
@@ -182,9 +180,7 @@ class AuxiliaryReceiverRuntime:
                 "runtime": self.status(),
                 "generation": self.weather_generation(),
                 "decoder": (
-                    self._noaa_decoder.status()
-                    if self._noaa_decoder is not None
-                    else None
+                    self._noaa_decoder.status() if self._noaa_decoder is not None else None
                 ),
             }
 
@@ -201,9 +197,7 @@ class AuxiliaryReceiverRuntime:
                 return None
             return self._weather_generation
 
-    def feed_weather_pcm(
-        self, pcm: np.ndarray, frequency_hz: int, *, generation: int
-    ) -> bool:
+    def feed_weather_pcm(self, pcm: np.ndarray, frequency_hz: int, *, generation: int) -> bool:
         """!
         @brief Route PCM from the active auxiliary WEATHER acquisition.
         @param self The current instance.

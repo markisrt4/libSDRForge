@@ -32,27 +32,19 @@ class SoftConfirmationTest(unittest.TestCase):
     def test_conflicting_fragment_quarantines_segment(self):
         tracker = RdsSoftConfirmation()
         self.assertIsNone(tracker.observe(group(), start_bit=100, uncertain_bits=6))
-        self.assertIsNone(
-            tracker.observe(group("NO -"), start_bit=204, uncertain_bits=6)
-        )
+        self.assertIsNone(tracker.observe(group("NO -"), start_bit=204, uncertain_bits=6))
         self.assertIsNone(tracker.observe(group(), start_bit=308, uncertain_bits=6))
 
     def test_station_or_ab_change_clears_evidence(self):
         tracker = RdsSoftConfirmation()
         tracker.observe(group(), start_bit=100, uncertain_bits=6)
         self.assertIsNone(tracker.observe(group(ab=1), start_bit=204, uncertain_bits=6))
-        self.assertIsNone(
-            tracker.observe(group(pi=0x1234), start_bit=308, uncertain_bits=6)
-        )
+        self.assertIsNone(tracker.observe(group(pi=0x1234), start_bit=308, uncertain_bits=6))
 
     def test_tmc_is_never_promoted(self):
         tracker = RdsSoftConfirmation()
-        self.assertIsNone(
-            tracker.observe(group(kind=8), start_bit=100, uncertain_bits=0)
-        )
-        self.assertIsNone(
-            tracker.observe(group(kind=8), start_bit=204, uncertain_bits=0)
-        )
+        self.assertIsNone(tracker.observe(group(kind=8), start_bit=100, uncertain_bits=0))
+        self.assertIsNone(tracker.observe(group(kind=8), start_bit=204, uncertain_bits=0))
 
     def test_rejects_invalid_provenance(self):
         tracker = RdsSoftConfirmation()

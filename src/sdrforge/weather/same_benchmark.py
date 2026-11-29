@@ -67,10 +67,10 @@ def _byte_errors(expected: bytes, decoded: bytes) -> tuple[int, int]:
     best = (len(expected), 0)
     for start in range(len(decoded)):
         segment = decoded[start : start + len(expected)]
-        errors = sum(a != b for a, b in zip(expected, segment))
+        errors = sum(a != b for a, b in zip(expected, segment, strict=False))
         errors += len(expected) - len(segment)
         prefix = 0
-        for a, b in zip(expected, segment):
+        for a, b in zip(expected, segment, strict=False):
             if a != b:
                 break
             prefix += 1
@@ -127,9 +127,7 @@ def benchmark(
                 )
                 noisy = add_awgn(clean, snr, rng)
                 offsets = (error,) if known_clock else (-1.0, 0.0, 1.0)
-                result = decode_same_audio_diagnostic(
-                    noisy, 24000, baud_offsets=offsets
-                )
+                result = decode_same_audio_diagnostic(noisy, 24000, baud_offsets=offsets)
                 decoded = result.data
                 selected_offsets.append(result.baud_offset)
                 total_confidence += result.decision_confidence

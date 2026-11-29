@@ -84,11 +84,7 @@ class TelemetryStream:
         @param self The current instance.
         @return The operation result.
         """
-        return (
-            self._thread is not None
-            and self._thread.is_alive()
-            and not self._stop.is_set()
-        )
+        return self._thread is not None and self._thread.is_alive() and not self._stop.is_set()
 
     def start(self) -> None:
         """!

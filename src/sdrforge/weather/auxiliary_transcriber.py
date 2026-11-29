@@ -39,9 +39,7 @@ class AuxiliaryNoaaTranscriber:
         @param queue_capacity The queue capacity value.
         """
         if sample_rate <= 0 or segment_seconds <= 0 or queue_capacity <= 0:
-            raise ValueError(
-                "sample rate, segment duration and queue capacity must be positive"
-            )
+            raise ValueError("sample rate, segment duration and queue capacity must be positive")
         self.pipeline = pipeline
         self.emit = emit
         self.sample_rate = sample_rate
@@ -65,9 +63,7 @@ class AuxiliaryNoaaTranscriber:
         if self._worker is not None:
             raise RuntimeError("worker already started")
         self._stop.clear()
-        self._worker = threading.Thread(
-            target=self._run, name="noaa-aux-vosk", daemon=True
-        )
+        self._worker = threading.Thread(target=self._run, name="noaa-aux-vosk", daemon=True)
         self._worker.start()
 
     def feed(self, pcm: np.ndarray) -> None:
@@ -118,9 +114,7 @@ class AuxiliaryNoaaTranscriber:
             finally:
                 self._pending.task_done()
 
-    def stop(
-        self, *, timeout: float | None = None, discard_pending: bool = False
-    ) -> None:
+    def stop(self, *, timeout: float | None = None, discard_pending: bool = False) -> None:
         """!
         @brief Provide stop behavior.
         @param self The current instance.

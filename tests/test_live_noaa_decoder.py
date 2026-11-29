@@ -19,9 +19,7 @@ from sdrforge.live_transport_server import LiveRadioControl
         ("NFM", 162_550_000, False, False),
     ],
 )
-def test_live_noaa_activation(
-    mode: str, frequency: int, enabled: bool, expected: bool
-) -> None:
+def test_live_noaa_activation(mode: str, frequency: int, enabled: bool, expected: bool) -> None:
     control = LiveRadioControl(
         Mock(),
         simulate=True,
@@ -56,9 +54,7 @@ def test_live_noaa_activation(
 
 @pytest.mark.parametrize("change", ["retune", "discontinuity"])
 def test_live_noaa_session_replaced_on_stream_change(change: str) -> None:
-    control = LiveRadioControl(
-        Mock(), simulate=True, noaa_recognizer=Mock(), noaa_forecasts=Mock()
-    )
+    control = LiveRadioControl(Mock(), simulate=True, noaa_recognizer=Mock(), noaa_forecasts=Mock())
     session = Mock()
     session._demodulation = "NFM"
     session.frequency_hz = 162_550_000
@@ -109,9 +105,7 @@ def test_retired_decoder_does_not_block_receiver() -> None:
 
 
 def test_live_receiver_releases_hardware_with_busy_decoder() -> None:
-    control = LiveRadioControl(
-        Mock(), simulate=True, noaa_recognizer=Mock(), noaa_forecasts=Mock()
-    )
+    control = LiveRadioControl(Mock(), simulate=True, noaa_recognizer=Mock(), noaa_forecasts=Mock())
     session = Mock()
     session._demodulation = "NFM"
     session.frequency_hz = 162_550_000

@@ -52,9 +52,7 @@ def combine_same_bursts(
             or not np.all(np.isfinite(weights))
             or np.any(weights < 0)
         ):
-            raise ValueError(
-                "confidence weights must be finite nonnegative per-bit arrays"
-            )
+            raise ValueError("confidence weights must be finite nonnegative per-bit arrays")
     data = bytearray()
     support = []
     for byte_index in range(length):
@@ -74,13 +72,8 @@ def combine_same_bursts(
             if ones > zeros:
                 output |= 1 << bit
             support.append(
-                sum(
-                    bool(burst[byte_index] & (1 << bit)) == (ones > zeros)
-                    for burst in bursts
-                )
+                sum(bool(burst[byte_index] & (1 << bit)) == (ones > zeros) for burst in bursts)
             )
         data.append(output)
     candidate = bytes(data)
-    return CombinedHeader(
-        candidate, tuple(support), _HEADER.fullmatch(candidate) is not None
-    )
+    return CombinedHeader(candidate, tuple(support), _HEADER.fullmatch(candidate) is not None)

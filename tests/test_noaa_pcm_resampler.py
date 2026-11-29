@@ -11,9 +11,7 @@ def test_partitioned_audio_matches_contiguous_audio() -> None:
     pcm = np.sin(np.arange(4801) * 0.1).astype(np.float32)
     expected = NoaaPcmResampler().process(pcm)
     converter = NoaaPcmResampler()
-    actual = np.concatenate(
-        [converter.process(block) for block in np.array_split(pcm, 37)]
-    )
+    actual = np.concatenate([converter.process(block) for block in np.array_split(pcm, 37)])
     np.testing.assert_allclose(actual, expected, atol=1e-7)
     assert len(actual) == 1601
 

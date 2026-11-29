@@ -89,9 +89,7 @@ class RdsSymbolTimingRecovery:
         position = time - self._buffer_start
         index = int(np.floor(position))
         fraction = position - index
-        return complex(
-            (1 - fraction) * self._buffer[index] + fraction * self._buffer[index + 1]
-        )
+        return complex((1 - fraction) * self._buffer[index] + fraction * self._buffer[index + 1])
 
     def process(self, baseband: np.ndarray) -> np.ndarray:
         """!
@@ -116,9 +114,7 @@ class RdsSymbolTimingRecovery:
                 # Gardner error: the mid-symbol sample should be at the
                 # transition midpoint between consecutive symbol decisions.
                 error = np.real((self._previous_symbol - current) * np.conj(midpoint))
-                magnitude = max(
-                    abs(self._previous_symbol) ** 2, abs(current) ** 2, 1e-8
-                )
+                magnitude = max(abs(self._previous_symbol) ** 2, abs(current) ** 2, 1e-8)
                 error = float(np.clip(error / magnitude, -1.0, 1.0))
                 self._period = float(
                     np.clip(
@@ -134,9 +130,7 @@ class RdsSymbolTimingRecovery:
             self._previous_symbol = current
             self._next_time += self._period + adjustment
         # Retain only samples required for the next midpoint interpolation.
-        retain_from = max(
-            self._buffer_start, int(np.floor(self._next_time - self._period)) - 2
-        )
+        retain_from = max(self._buffer_start, int(np.floor(self._next_time - self._period)) - 2)
         discard = retain_from - self._buffer_start
         if discard:
             self._buffer = self._buffer[discard:]

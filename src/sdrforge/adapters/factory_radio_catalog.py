@@ -26,9 +26,7 @@ def load_factory_radio_catalog() -> tuple[RadioCatalog, tuple[RadioPreset, ...]]
             continue
         raw = json.loads(resource.read_text(encoding="utf-8"))
         mode = raw["default_mode"]
-        default = RadioMode(
-            str(mode["name"]), int(mode["bandwidth"]), int(mode["step_hz"])
-        )
+        default = RadioMode(str(mode["name"]), int(mode["bandwidth"]), int(mode["step_hz"]))
         band = raw["range"]
         profile = RadioProfile(
             str(raw["key"]),
@@ -48,8 +46,7 @@ def load_factory_radio_catalog() -> tuple[RadioCatalog, tuple[RadioPreset, ...]]
                     str(
                         uuid5(
                             NAMESPACE_URL,
-                            f"sdrforge:factory:{profile.key}:"
-                            f"{index}:{frequency}:{entry['label']}",
+                            f"sdrforge:factory:{profile.key}:{index}:{frequency}:{entry['label']}",
                         )
                     ),
                     profile.key,

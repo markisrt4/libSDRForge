@@ -36,9 +36,7 @@ class RadioState:
     audio_seconds: float = 0.0
 
 
-def audio_worker(
-    state: RadioState, commands: queue.Queue, stopped: threading.Event
-) -> None:
+def audio_worker(state: RadioState, commands: queue.Queue, stopped: threading.Event) -> None:
     """Only this thread owns SDR and player lifecycle; UI never touches hardware."""
     while not stopped.is_set():
         if not state.playing:
@@ -158,9 +156,7 @@ def draw(screen, state: RadioState) -> None:
     screen.refresh()
 
 
-def tui(
-    screen, state: RadioState, commands: queue.Queue, stopped: threading.Event
-) -> None:
+def tui(screen, state: RadioState, commands: queue.Queue, stopped: threading.Event) -> None:
     curses.curs_set(0)
     screen.nodelay(True)
     screen.keypad(True)
@@ -230,9 +226,7 @@ def main() -> None:
                 finally:
                     sys.stdin, sys.stdout = old_stdin, old_stdout
         except curses.error as exc:
-            raise RuntimeError(
-                "Unable to initialize curses on the controlling terminal"
-            ) from exc
+            raise RuntimeError("Unable to initialize curses on the controlling terminal") from exc
     finally:
         stopped.set()
         commands.put("quit")

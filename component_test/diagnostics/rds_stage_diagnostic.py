@@ -64,9 +64,7 @@ def main() -> None:
         previous ^= bit
         halfbits.extend((previous, 1 - previous))
     signs = np.asarray(halfbits, dtype=np.float32) * 2 - 1
-    ideal = signs[(np.floor(t * 2375).astype(np.int64)) % len(signs)].astype(
-        np.complex64
-    )
+    ideal = signs[(np.floor(t * 2375).astype(np.int64)) % len(signs)].astype(np.complex64)
     ideal_timing2 = RdsSymbolTimingRecovery(symbol_rate_hz=2375.0)
     evaluate(
         "Ideal baseband + timing (bypass extraction and Costas)",

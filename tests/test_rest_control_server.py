@@ -56,9 +56,7 @@ def test_rest_receiver_control() -> None:
 
     def request(path: str, body: dict[str, object] | None = None) -> tuple[int, dict]:
         data = None if body is None else json.dumps(body).encode()
-        req = Request(
-            base + path, data=data, headers={"Content-Type": "application/json"}
-        )
+        req = Request(base + path, data=data, headers={"Content-Type": "application/json"})
         try:
             with urlopen(req, timeout=2) as response:
                 return response.status, json.load(response)
@@ -127,12 +125,7 @@ def test_managed_rest_mutations_and_shutdown() -> None:
             assert not shutdown.is_set()
             with urlopen(base + "/v1/receiver", timeout=2) as response:
                 assert response.status == 200
-            assert (
-                post(
-                    "/v1/receiver/frequency", {"frequency_hz": 94_700_000}, "test-token"
-                )
-                == 200
-            )
+            assert post("/v1/receiver/frequency", {"frequency_hz": 94_700_000}, "test-token") == 200
             assert fake.frequency == 94_700_000
             assert post("/v1/server/shutdown", {}, "test-token") == 200
             assert shutdown.wait(timeout=2)

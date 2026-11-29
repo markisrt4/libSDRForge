@@ -50,9 +50,7 @@ def test_rigctl_orc_commands():
     try:
 
         def send(command):
-            with socket.create_connection(
-                server.server_address, timeout=2
-            ) as connection:
+            with socket.create_connection(server.server_address, timeout=2) as connection:
                 connection.sendall((command + "\n").encode())
                 return connection.recv(4096).decode().strip()
 
@@ -85,9 +83,7 @@ def test_managed_rigctl_allows_telemetry_but_rejects_hardware_changes():
         thread.start()
         try:
             with (
-                socket.create_connection(
-                    server.server_address, timeout=2
-                ) as connection,
+                socket.create_connection(server.server_address, timeout=2) as connection,
                 connection.makefile("rwb") as stream,
             ):
                 for command, response in [

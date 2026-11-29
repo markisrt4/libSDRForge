@@ -39,9 +39,7 @@ class RdsReceiverSoftPathTest(unittest.TestCase):
             RdsReceiverController(extractor_cutoff_hz=100.0)
 
     def test_persistent_sync_is_explicit_and_preserves_soft_path_isolation(self):
-        receiver = RdsReceiverController(
-            persistent_sync=True, experimental_soft_pairs=True
-        )
+        receiver = RdsReceiverController(persistent_sync=True, experimental_soft_pairs=True)
         self.assertTrue(receiver.status.persistent_sync_enabled)
         self.assertEqual(len(receiver._soft_biphases), 2)
         self.assertEqual(receiver.status.diagnostic_erasure_groups, (0, 0))

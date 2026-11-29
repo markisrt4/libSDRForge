@@ -37,11 +37,7 @@ def validate_profile(profile: RadioProfile) -> None:
     @brief Validate profile identity, frequency range and default mode.
     @param profile Band profile to validate.
     """
-    if (
-        not profile.key.strip()
-        or not profile.label.strip()
-        or not profile.group.strip()
-    ):
+    if not profile.key.strip() or not profile.label.strip() or not profile.group.strip():
         raise ValueError("profile key, label, and group are required")
     low, high, start = (
         profile.minimum_frequency_hz,
@@ -158,13 +154,9 @@ class PresetService:
         @return Stored replacement.
         """
         if preset.origin != "user":
-            raise ValueError(
-                "factory and scan findings cannot be edited as user presets"
-            )
+            raise ValueError("factory and scan findings cannot be edited as user presets")
         profile = self._catalog.profile(preset.profile_key)
-        self._validate(
-            profile, preset.label, preset.frequency_hz, preset.mode, preset.owner
-        )
+        self._validate(profile, preset.label, preset.frequency_hz, preset.mode, preset.owner)
         return self._store.update_preset(replace(preset, label=preset.label.strip()))
 
     def delete(self, preset_id: str, *, owner: str) -> bool:

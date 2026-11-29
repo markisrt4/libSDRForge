@@ -14,9 +14,7 @@ from uuid import uuid4
 class NoaaForecastHistory:
     """! @brief Retain bounded broadcast history independently of telemetry consumers."""
 
-    def __init__(
-        self, *, capacity: int = 128, clock: Callable[[], float] = time
-    ) -> None:
+    def __init__(self, *, capacity: int = 128, clock: Callable[[], float] = time) -> None:
         """! @brief Initialize the instance.
         @param self Instance of this class.
         @param capacity Maximum number of retained records.
@@ -39,9 +37,7 @@ class NoaaForecastHistory:
         if event.get("event") != "noaa_forecast_completed":
             raise ValueError("expected noaa_forecast_completed")
         completed = event.get("completed_forecast")
-        if not isinstance(completed, dict) or not isinstance(
-            completed.get("forecast"), dict
-        ):
+        if not isinstance(completed, dict) or not isinstance(completed.get("forecast"), dict):
             raise TypeError("completed forecast is required")
         with self._lock:
             self._sequence += 1

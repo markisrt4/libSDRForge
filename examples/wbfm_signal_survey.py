@@ -30,10 +30,7 @@ def db(power: float) -> float:
 
 def inspect(path: Path, seconds: float) -> dict:
     metadata = json.loads(Path(str(path) + ".json").read_text(encoding="utf-8"))
-    if (
-        metadata.get("format") != "rtl_u8_interleaved_iq"
-        or metadata.get("sample_rate_hz") != RATE
-    ):
+    if metadata.get("format") != "rtl_u8_interleaved_iq" or metadata.get("sample_rate_hz") != RATE:
         raise ValueError(f"{path}: expected 2.4 MSPS RTL U8 interleaved IQ")
     if metadata.get("gaps"):
         raise ValueError(f"{path}: IQ gaps present; refusing discontinuous survey")
@@ -50,13 +47,9 @@ def inspect(path: Path, seconds: float) -> dict:
             if not raw:
                 break
             data = np.frombuffer(raw, dtype=np.uint8).reshape(-1, 2)
-            clip_count += int(
-                np.count_nonzero(np.any((data <= 1) | (data >= 254), axis=1))
-            )
+            clip_count += int(np.count_nonzero(np.any((data <= 1) | (data >= 254), axis=1)))
             iq = (
-                data[:, 0].astype(np.float32)
-                - 127.5
-                + 1j * (data[:, 1].astype(np.float32) - 127.5)
+                data[:, 0].astype(np.float32) - 127.5 + 1j * (data[:, 1].astype(np.float32) - 127.5)
             ) / 128.0
             sum_power += float(np.sum(np.abs(iq) ** 2))
             sample_count += len(iq)
@@ -75,9 +68,7 @@ def inspect(path: Path, seconds: float) -> dict:
                 accumulated += psd
                 windows += 1
     if not windows:
-        raise ValueError(
-            f"{path}: recording too short (need at least {NFFT} IQ samples)"
-        )
+        raise ValueError(f"{path}: recording too short (need at least {NFFT} IQ samples)")
     frequencies = np.fft.fftfreq(NFFT, 1 / RATE)
     power = accumulated / windows
 
@@ -140,9 +131,7 @@ def inspect(path: Path, seconds: float) -> dict:
         "gps_status": (metadata.get("location") or {}).get("status", "unknown"),
         "iq_rms_dbfs_relative": round(db(sum_power / sample_count), 2),
         "channel_power_dbfs_relative": round(db(channel_power), 2),
-        "channel_to_reference_db": round(
-            db(channel_density / max(reference_density, EPS)), 2
-        ),
+        "channel_to_reference_db": round(db(channel_density / max(reference_density, EPS)), 2),
         "reference_density_db": round(db(reference_density), 2),
         "near_adc_rail_fraction": round(clip_count / sample_count, 6),
         "spectral_windows": windows,

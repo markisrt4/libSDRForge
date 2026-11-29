@@ -76,9 +76,9 @@ def capture(args: argparse.Namespace) -> None:
     elif "SDRFORGE_CAPTURE_LOCATION_B64" in os.environ:
         try:
             location = json.loads(
-                base64.b64decode(
-                    os.environ["SDRFORGE_CAPTURE_LOCATION_B64"], validate=True
-                ).decode("utf-8")
+                base64.b64decode(os.environ["SDRFORGE_CAPTURE_LOCATION_B64"], validate=True).decode(
+                    "utf-8"
+                )
             )
             if not isinstance(location, dict):
                 raise TypeError("expected object")
@@ -91,9 +91,7 @@ def capture(args: argparse.Namespace) -> None:
         location = capture_location()
     capture_started_at_utc = datetime.now(UTC).isoformat()
     frequency = round(args.frequency * 1_000_000)
-    source = RtlSdrSource(
-        device_index=args.device_index, acquisition_mode=args.acquisition_mode
-    )
+    source = RtlSdrSource(device_index=args.device_index, acquisition_mode=args.acquisition_mode)
     sample_count = 0
     gaps = []
     previous_drops = 0
@@ -102,9 +100,7 @@ def capture(args: argparse.Namespace) -> None:
     try:
         print("TUNER_STAGE: opening device", flush=True)
         source.open()
-        print(
-            "TUNER_STAGE: device opened; setting requested center frequency", flush=True
-        )
+        print("TUNER_STAGE: device opened; setting requested center frequency", flush=True)
         source.set_center_frequency(frequency)
         print("TUNER_STAGE: center frequency configured; setting gain", flush=True)
         source.set_gain(None if args.auto_gain else args.gain)
@@ -150,20 +146,14 @@ def capture(args: argparse.Namespace) -> None:
                     "gaps": gaps,
                     "acquisition_stats": stats,
                 }
-                meta_path.write_text(
-                    json.dumps(meta, indent=2) + "\n", encoding="utf-8"
-                )
+                meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
                 print(f"Metadata: {meta_path}")
-                print(
-                    f"Dropped blocks: {stats['dropped_blocks']}; recorded gaps: {len(gaps)}"
-                )
+                print(f"Dropped blocks: {stats['dropped_blocks']}; recorded gaps: {len(gaps)}")
 
 
 def replay(args: argparse.Namespace) -> None:
     path = args.input.expanduser()
-    meta = json.loads(
-        path.with_suffix(path.suffix + ".json").read_text(encoding="utf-8")
-    )
+    meta = json.loads(path.with_suffix(path.suffix + ".json").read_text(encoding="utf-8"))
     if meta["format"] != "rtl_u8_interleaved_iq":
         raise SystemExit("Unsupported IQ format")
     frequency = int(meta["center_frequency_hz"])
@@ -232,18 +222,14 @@ def replay(args: argparse.Namespace) -> None:
             state = candidate.rds_status
             comparison[name] = {
                 "validated_groups": metrics[name]["validated_groups"],
-                "pi_values": [
-                    f"0x{pi:04X}" for pi in sorted(metrics[name]["pi_values"])
-                ],
+                "pi_values": [f"0x{pi:04X}" for pi in sorted(metrics[name]["pi_values"])],
                 "locked_pair_phase": state.locked_pair_phase if state else None,
                 "phase_groups": state.phase_groups_found if state else None,
                 "clean_blocks": state.clean_blocks if state else None,
                 "missing_blocks": state.missing_blocks if state else None,
                 "partial_groups": state.partial_groups if state else None,
                 "loss_events": state.loss_events if state else None,
-                "phase_framing_diagnostics": state.phase_framing_diagnostics
-                if state
-                else None,
+                "phase_framing_diagnostics": state.phase_framing_diagnostics if state else None,
                 "phase_invalid_fraction": state.phase_recent_invalid_pair_fraction
                 if state
                 else None,
@@ -291,9 +277,7 @@ def replay(args: argparse.Namespace) -> None:
                 else None,
                 "phase_groups": status.phase_groups_found if status else None,
                 "carrier_offset_hz": status.carrier_offset_hz if status else None,
-                "half_bit_samples": status.half_bit_samples_per_symbol
-                if status
-                else None,
+                "half_bit_samples": status.half_bit_samples_per_symbol if status else None,
                 "recorded_gaps": len(meta.get("gaps", [])),
                 **(
                     {"sync_comparison": comparison, "framing_summary": framing_summary}
@@ -318,9 +302,7 @@ def main() -> None:
     record.add_argument("--antenna", help="Optional antenna label")
     record.add_argument("--no-location", action="store_true", help="Skip GPS lookup")
     record.add_argument("--device-index", type=int, default=0)
-    record.add_argument(
-        "--acquisition-mode", choices=("async", "sync", "auto"), default="async"
-    )
+    record.add_argument("--acquisition-mode", choices=("async", "sync", "auto"), default="async")
     play = sub.add_parser("replay")
     play.add_argument("--input", type=Path, required=True)
     play.add_argument(

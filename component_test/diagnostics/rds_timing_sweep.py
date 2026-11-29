@@ -34,7 +34,7 @@ def decode_erasures(bits, valid, start, names, count):
     for mask in range(1 << count):
         replacements = [(mask >> (count - 1 - i)) & 1 for i in range(count)]
         values = list(bits[start : start + 26])
-        for index, value in zip(erased, replacements):
+        for index, value in zip(erased, replacements, strict=False):
             values[index] = value
         word = 0
         for bit in values:
@@ -47,7 +47,7 @@ def decode_erasures(bits, valid, start, names, count):
                         decoded,
                         [
                             {"bit_index": i, "recovered_value": v}
-                            for i, v in zip(erased, replacements)
+                            for i, v in zip(erased, replacements, strict=False)
                         ],
                     )
                 )
@@ -157,9 +157,7 @@ def assemble_radiotext(clean, single, double):
                 {
                     "segment": address,
                     "conflict": conflict,
-                    "variants": [
-                        {"text": fragment, **counts} for fragment, counts in ranked
-                    ],
+                    "variants": [{"text": fragment, **counts} for fragment, counts in ranked],
                 }
             )
         terminators = [i for i, char in enumerate(chars) if char == "\r"]
@@ -178,10 +176,7 @@ def assemble_radiotext(clean, single, double):
                 "first_bit": epoch["first_bit"],
                 "last_bit": epoch["last_bit"],
                 "independent_observations": sum(
-                    sum(
-                        v["clean"] + v["one_erasure"] + v["two_erasure"]
-                        for v in variants.values()
-                    )
+                    sum(v["clean"] + v["one_erasure"] + v["two_erasure"] for v in variants.values())
                     for variants in epoch["segments"].values()
                 ),
                 "preview": "".join(chars).rstrip("?"),
@@ -243,11 +238,7 @@ def score(bits, valid, *, min_anchors=2):
             word = word_map.get(start + 26 * index)
             decoded = (
                 next(
-                    (
-                        result
-                        for name in names
-                        if (result := decode_block(word, name)) is not None
-                    ),
+                    (result for name in names if (result := decode_block(word, name)) is not None),
                     None,
                 )
                 if word is not None
@@ -260,9 +251,7 @@ def score(bits, valid, *, min_anchors=2):
                 else None
             )
             recovered_matches.append(
-                decoded
-                if decoded is not None
-                else (recovered[0] if recovered else None)
+                decoded if decoded is not None else (recovered[0] if recovered else None)
             )
             if recovered is not None:
                 recovered_blocks += 1
@@ -281,19 +270,13 @@ def score(bits, valid, *, min_anchors=2):
             two_matches.append(
                 decoded
                 if decoded is not None
-                else (
-                    recovered[0]
-                    if recovered
-                    else (two_recovered[0] if two_recovered else None)
-                )
+                else (recovered[0] if recovered else (two_recovered[0] if two_recovered else None))
             )
             if recovered is not None:
                 two_corrections.append(
                     {
                         "block": ("A", "B", "C", "D")[index],
-                        "bits": [
-                            {"bit_index": recovered[1], "recovered_value": recovered[2]}
-                        ],
+                        "bits": [{"bit_index": recovered[1], "recovered_value": recovered[2]}],
                     }
                 )
             if two_recovered is not None:
@@ -335,9 +318,7 @@ def score(bits, valid, *, min_anchors=2):
             and two_matches[0][1] == pi
             and any(len(item["bits"]) == 2 for item in two_corrections)
         ):
-            two_erasure_group_details.append(
-                group_detail(start, two_matches, two_corrections)
-            )
+            two_erasure_group_details.append(group_detail(start, two_matches, two_corrections))
     return {
         "status": "consensus",
         "residue": residue,
@@ -360,10 +341,7 @@ def score(bits, valid, *, min_anchors=2):
 
 def run(path, seconds, offsets, experimental_soft_pairs=False):
     meta = json.loads(path.with_suffix(path.suffix + ".json").read_text())
-    if (
-        meta.get("format") != "rtl_u8_interleaved_iq"
-        or meta.get("sample_rate_hz") != 2_400_000
-    ):
+    if meta.get("format") != "rtl_u8_interleaved_iq" or meta.get("sample_rate_hz") != 2_400_000:
         raise ValueError("expected 2.4 MSPS RTL unsigned IQ")
     if meta.get("gaps"):
         raise ValueError("cannot sweep across recorded IQ gaps")
@@ -376,19 +354,14 @@ def run(path, seconds, offsets, experimental_soft_pairs=False):
     )
     tracks = []
     for offset in offsets:
-        timing = RdsSymbolTimingRecovery(
-            symbol_rate_hz=2375.0, initial_phase_samples=offset
-        )
+        timing = RdsSymbolTimingRecovery(symbol_rate_hz=2375.0, initial_phase_samples=offset)
         tracks.append(
             (
                 offset,
                 timing,
                 [RdsBiphaseDecoder(pair_phase=i) for i in (0, 1)],
                 [([], []) for _ in (0, 1)],
-                [
-                    RdsBiphaseDecoder(pair_phase=i, experimental_soft_pairs=True)
-                    for i in (0, 1)
-                ]
+                [RdsBiphaseDecoder(pair_phase=i, experimental_soft_pairs=True) for i in (0, 1)]
                 if experimental_soft_pairs
                 else [],
                 [([], [], []) for _ in (0, 1)] if experimental_soft_pairs else [],
@@ -409,17 +382,15 @@ def run(path, seconds, offsets, experimental_soft_pairs=False):
                 sample_rate_hz=2_400_000,
                 timestamp_ns=0,
             )
-            baseband = carrier.process(
-                extractor.process(fm.process(ddc.process(block, center)))
-            )
+            baseband = carrier.process(extractor.process(fm.process(ddc.process(block, center))))
             for _, timing, decoders, collected, soft_decoders, soft_collected in tracks:
                 halves = timing.process(baseband)
-                for decoder, (bits_out, valid_out) in zip(decoders, collected):
+                for decoder, (bits_out, valid_out) in zip(decoders, collected, strict=False):
                     bits, valid = decoder.process(halves)
                     bits_out.extend(bits.tolist())
                     valid_out.extend(valid.tolist())
                 for decoder, (bits_out, valid_out, uncertain_out) in zip(
-                    soft_decoders, soft_collected
+                    soft_decoders, soft_collected, strict=False
                 ):
                     bits, valid = decoder.process(halves)
                     bits_out.extend(bits.tolist())
@@ -429,21 +400,19 @@ def run(path, seconds, offsets, experimental_soft_pairs=False):
     results = []
     for offset, timing, decoders, collected, soft_decoders, soft_collected in tracks:
         phases = []
-        for index, ((bits, valid), decoder) in enumerate(zip(collected, decoders)):
+        for index, ((bits, valid), decoder) in enumerate(zip(collected, decoders, strict=False)):
             phases.append(
                 {
                     "phase": index,
                     "invalid_pair_fraction": (
-                        decoder.invalid_pairs / decoder.total_pairs
-                        if decoder.total_pairs
-                        else None
+                        decoder.invalid_pairs / decoder.total_pairs if decoder.total_pairs else None
                     ),
                     **score(bits, valid),
                 }
             )
         soft_phases = []
         for index, ((bits, valid, uncertain), decoder) in enumerate(
-            zip(soft_collected, soft_decoders)
+            zip(soft_collected, soft_decoders, strict=False)
         ):
             hypothesis = score(bits, valid)
             # CRC-passing candidate blocks that contain no guessed decisions
@@ -453,9 +422,7 @@ def run(path, seconds, offsets, experimental_soft_pairs=False):
                 start = group["start_bit"]
                 group["guessed_decision_count"] = sum(uncertain[start : start + 104])
                 group["status"] = (
-                    "observed"
-                    if not group["guessed_decision_count"]
-                    else "experimental_soft_pair"
+                    "observed" if not group["guessed_decision_count"] else "experimental_soft_pair"
                 )
             # Count all groups, not just the 20 examples retained in JSON.
             # score() currently truncates detail lists; avoid implying the
@@ -495,9 +462,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--seconds", type=float, default=20.0)
-    parser.add_argument(
-        "--offsets", type=float, nargs="+", default=[0.0, 1.0, 2.0, 3.0, 4.0]
-    )
+    parser.add_argument("--offsets", type=float, nargs="+", default=[0.0, 1.0, 2.0, 3.0, 4.0])
     parser.add_argument(
         "--experimental-soft-pairs",
         action="store_true",

@@ -20,9 +20,7 @@ class RdsCarrierRecovery:
 
     SAMPLE_RATE_HZ = 12_000
 
-    def __init__(
-        self, *, loop_bandwidth: float = 0.015, max_offset_hz: float = 150.0
-    ) -> None:
+    def __init__(self, *, loop_bandwidth: float = 0.015, max_offset_hz: float = 150.0) -> None:
         """!
         @brief Initialize the instance.
 
@@ -90,9 +88,7 @@ class RdsCarrierRecovery:
                     self._max_frequency,
                 )
             )
-            phase = (phase + frequency + self._alpha * error + np.pi) % (
-                2 * np.pi
-            ) - np.pi
+            phase = (phase + frequency + self._alpha * error + np.pi) % (2 * np.pi) - np.pi
         self._phase = phase
         self._frequency = frequency
         return result

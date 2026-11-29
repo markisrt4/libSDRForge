@@ -118,9 +118,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     @param argv The argv value.
     @return Process exit status.
     """
-    parser = argparse.ArgumentParser(
-        description="SDRForge ADS-B frame receiver diagnostics"
-    )
+    parser = argparse.ArgumentParser(description="SDRForge ADS-B frame receiver diagnostics")
     parser.add_argument(
         "--source",
         choices=("synthetic", "iq-replay"),
@@ -130,9 +128,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--cycles", type=int, default=1)
     parser.add_argument("--interval", type=float, default=0.0)
     parser.add_argument("--verbose", action="store_true")
-    parser.add_argument(
-        "--iq-file", type=Path, help="raw interleaved unsigned 8-bit I/Q file"
-    )
+    parser.add_argument("--iq-file", type=Path, help="raw interleaved unsigned 8-bit I/Q file")
     parser.add_argument("--sample-rate", type=float, default=2e6)
     parser.add_argument("--chunk-samples", type=int, default=16384)
     args = parser.parse_args(argv)
@@ -141,11 +137,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.source == "iq-replay":
         if args.iq_file is None:
             parser.error("--iq-file is required for iq-replay")
-        if (
-            args.chunk_samples < 1
-            or not np.isfinite(args.sample_rate)
-            or args.sample_rate < 2e6
-        ):
+        if args.chunk_samples < 1 or not np.isfinite(args.sample_rate) or args.sample_rate < 2e6:
             parser.error("--chunk-samples must be positive and --sample-rate >= 2e6")
         run_iq_replay(
             path=args.iq_file,

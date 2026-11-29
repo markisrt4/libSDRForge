@@ -21,14 +21,9 @@ from sdrforge.protocols.rds.rds_subcarrier_extractor import RdsSubcarrierExtract
 from sdrforge.protocols.rds.rds_symbol_timing_recovery import RdsSymbolTimingRecovery
 
 
-def run(
-    path: Path, seconds: float, cutoffs: list[float], bandwidths: list[float]
-) -> None:
+def run(path: Path, seconds: float, cutoffs: list[float], bandwidths: list[float]) -> None:
     meta = json.loads(path.with_suffix(path.suffix + ".json").read_text())
-    if (
-        meta.get("format") != "rtl_u8_interleaved_iq"
-        or meta.get("sample_rate_hz") != 2_400_000
-    ):
+    if meta.get("format") != "rtl_u8_interleaved_iq" or meta.get("sample_rate_hz") != 2_400_000:
         raise ValueError("expected 2.4 MSPS RTL unsigned IQ")
     if meta.get("gaps"):
         raise ValueError("cannot sweep across recorded IQ gaps")
@@ -71,11 +66,9 @@ def run(
             for group in tracks:
                 extracted = group["extractor"].process(multiplex)
                 for track in group["variants"]:
-                    halves = track["timing"].process(
-                        track["carrier"].process(extracted)
-                    )
+                    halves = track["timing"].process(track["carrier"].process(extracted))
                     for decoder, (bits_out, valid_out) in zip(
-                        track["decoders"], track["collected"]
+                        track["decoders"], track["collected"], strict=False
                     ):
                         bits, valid = decoder.process(halves)
                         bits_out.extend(bits.tolist())
@@ -86,7 +79,7 @@ def run(
         for track in group["variants"]:
             phases = []
             for phase, (decoder, (bits, valid)) in enumerate(
-                zip(track["decoders"], track["collected"])
+                zip(track["decoders"], track["collected"], strict=False)
             ):
                 streaming = {}
                 for budget, anchor_sync, holdover in (
@@ -144,9 +137,7 @@ def run(
                         "corrected_bits": sum(g.corrected_bits for g in found),
                         "radiotext": radiotext[:100],
                         "radiotext_assembly": (
-                            vars(assembler.snapshot())
-                            if assembler.snapshot() is not None
-                            else None
+                            vars(assembler.snapshot()) if assembler.snapshot() is not None else None
                         ),
                     }
                 phases.append(

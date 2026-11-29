@@ -134,9 +134,7 @@ class ReceiverManager:
             self._startup_duration_ms = None
             self._stop_after_start = False
             self._startup_error = None
-            worker = Thread(
-                target=self._startup_worker, name="sdrforge-start", daemon=True
-            )
+            worker = Thread(target=self._startup_worker, name="sdrforge-start", daemon=True)
             try:
                 worker.start()
             except RuntimeError:
@@ -230,9 +228,7 @@ class ReceiverManager:
             status = self._backend_release_status()
             if status["hardware_released"] is False:
                 raise RuntimeError(
-                    str(
-                        status.get("release_error") or "Hardware release is unconfirmed"
-                    )
+                    str(status.get("release_error") or "Hardware release is unconfirmed")
                 )
 
     def get_release_status(self) -> dict[str, object]:
@@ -262,9 +258,7 @@ class ReceiverManager:
         with self._lock:
             return self._receiver.get_rf_configuration()
 
-    def set_rf_configuration(
-        self, changes: dict[str, object], *, token: str | None = None
-    ) -> None:
+    def set_rf_configuration(self, changes: dict[str, object], *, token: str | None = None) -> None:
         """!
         @brief Apply RF configuration while stopped.
         @param self The receiver manager.

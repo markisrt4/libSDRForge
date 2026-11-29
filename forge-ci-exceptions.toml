@@ -1,0 +1,7 @@
+["adapters/rtl_sdr.py"]
+max_lines = 672
+reason = "Existing RTL-SDR hardware lifecycle and acquisition implementation; split in a dedicated refactoring task."
+
+["live_transport_server.py"]
+max_lines = 1125
+reason = "Existing live receiver orchestration and transport implementation; split in a dedicated refactoring task."

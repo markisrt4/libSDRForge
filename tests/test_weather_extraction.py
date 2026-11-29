@@ -15,9 +15,7 @@ def test_explicit_weather_observation():
 
 
 def test_missing_fields_are_not_invented():
-    result = extract_observation(
-        "A chance of showers tonight.", frequency_hz=162_400_000
-    )
+    result = extract_observation("A chance of showers tonight.", frequency_hz=162_400_000)
     assert result.temperature_f is None
     assert result.wind_mph is None
 

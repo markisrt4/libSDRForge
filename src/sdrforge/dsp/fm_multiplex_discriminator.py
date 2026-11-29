@@ -17,9 +17,7 @@ class FmMultiplexDiscriminator:
     @brief Preserve 19/38/57 kHz multiplex components at 240 kSPS.
     """
 
-    def __init__(
-        self, *, sample_rate_hz: int = 240_000, deviation_hz: float = 75_000.0
-    ) -> None:
+    def __init__(self, *, sample_rate_hz: int = 240_000, deviation_hz: float = 75_000.0) -> None:
         """!
         @brief Initialize the instance.
 

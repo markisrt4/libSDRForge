@@ -94,11 +94,7 @@ class RadioApi:
                     raise ValueError("JSON body required")
                 owner = body.get("owner", "default")
                 existing = next(
-                    (
-                        p
-                        for p in self.presets.list_presets(owner=owner)
-                        if p.id == preset_id
-                    ),
+                    (p for p in self.presets.list_presets(owner=owner) if p.id == preset_id),
                     None,
                 )
                 if existing is None:

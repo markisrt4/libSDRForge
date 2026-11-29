@@ -107,19 +107,14 @@ class RdsReceiverController:
         self._carrier = RdsCarrierRecovery()
         self._timing = RdsSymbolTimingRecovery(symbol_rate_hz=2375.0)
         self._biphases = [RdsBiphaseDecoder(pair_phase=i) for i in (0, 1)]
-        self._block_candidates: list[
-            RdsPersistentSynchronizer | RdsBlockSynchronizer
-        ] = (
+        self._block_candidates: list[RdsPersistentSynchronizer | RdsBlockSynchronizer] = (
             [RdsPersistentSynchronizer() for _ in (0, 1)]
             if persistent_sync
             else [RdsBlockSynchronizer() for _ in (0, 1)]
         )
         # Isolated diagnostic path; never feeds trusted metadata or TMC.
         self._soft_biphases = (
-            [
-                RdsBiphaseDecoder(pair_phase=i, experimental_soft_pairs=True)
-                for i in (0, 1)
-            ]
+            [RdsBiphaseDecoder(pair_phase=i, experimental_soft_pairs=True) for i in (0, 1)]
             if experimental_soft_pairs
             else []
         )
@@ -199,9 +194,7 @@ class RdsReceiverController:
             return {
                 "locked": stage.locked,
                 "last_alignment": stage.last_alignment,
-                "last_pi": f"0x{stage.last_pi:04X}"
-                if stage.last_pi is not None
-                else None,
+                "last_pi": f"0x{stage.last_pi:04X}" if stage.last_pi is not None else None,
                 "acquisitions": list(stage.acquisition_events),
                 "loss_positions": list(stage.loss_positions),
                 "aligned_blocks": dict(stage.aligned_block_counts),
@@ -223,9 +216,7 @@ class RdsReceiverController:
         """
         return RdsReceiverStatus(
             metadata=self._metadata.metadata,
-            groups_found=self._blocks.groups_found
-            if self._locked_pair_phase is not None
-            else 0,
+            groups_found=self._blocks.groups_found if self._locked_pair_phase is not None else 0,
             invalid_pairs=sum(stage.invalid_pairs for stage in self._biphases)
             if self._pair_phase is None
             else self._biphase.invalid_pairs,
@@ -394,9 +385,7 @@ class RdsReceiverController:
             groups = self._block_candidates[phase].process(bits, valid)
             candidates.append((phase, len(bits), groups))
             if self._experimental_soft_pairs:
-                self._erasure_counts[phase] += len(
-                    self._erasure_blocks[phase].process(bits, valid)
-                )
+                self._erasure_counts[phase] += len(self._erasure_blocks[phase].process(bits, valid))
                 soft_bits, soft_valid = self._soft_biphases[phase].process(halves)
                 speculative = self._soft_blocks[phase].process(
                     soft_bits,
@@ -423,9 +412,7 @@ class RdsReceiverController:
             if (
                 current is not None
                 and self._persistent_sync_enabled
-                and not cast(
-                    RdsPersistentSynchronizer, self._block_candidates[current[0]]
-                ).locked
+                and not cast(RdsPersistentSynchronizer, self._block_candidates[current[0]]).locked
             ):
                 self._locked_pair_phase = None
                 self._metadata.lose_sync()
@@ -433,10 +420,7 @@ class RdsReceiverController:
             if current is not None and current[2]:
                 self._bits_since_group = 0
                 self._sync_confidence = min(10, self._sync_confidence + len(current[2]))
-            elif (
-                self._locked_pair_phase is not None
-                and not self._persistent_sync_enabled
-            ):
+            elif self._locked_pair_phase is not None and not self._persistent_sync_enabled:
                 self._bits_since_group += current[1] if current else 0
                 if self._bits_since_group >= self._loss_timeout_bits:
                     self._sync_confidence = max(0, self._sync_confidence - 1)
@@ -449,9 +433,7 @@ class RdsReceiverController:
                     [
                         item
                         for item in candidates
-                        if cast(
-                            RdsPersistentSynchronizer, self._block_candidates[item[0]]
-                        ).locked
+                        if cast(RdsPersistentSynchronizer, self._block_candidates[item[0]]).locked
                     ]
                     if self._persistent_sync_enabled
                     else [item for item in candidates if item[2]]
@@ -464,11 +446,7 @@ class RdsReceiverController:
                     self._bits_since_group = 0
                     self._sync_confidence = max(1, min(10, len(winner[2])))
         selected = next(
-            (
-                groups
-                for phase, _, groups in candidates
-                if phase == self._locked_pair_phase
-            ),
+            (groups for phase, _, groups in candidates if phase == self._locked_pair_phase),
             [],
         )
         for group in selected:

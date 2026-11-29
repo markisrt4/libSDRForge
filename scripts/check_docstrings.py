@@ -34,17 +34,12 @@ def _is_interface(node: ast.ClassDef) -> bool:
         return True
     return any(
         isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef))
-        and any(
-            _base_name(decorator) == "abstractmethod"
-            for decorator in member.decorator_list
-        )
+        and any(_base_name(decorator) == "abstractmethod" for decorator in member.decorator_list)
         for member in node.body
     )
 
 
-def _public_symbols(
-    path: Path, source: str | None = None
-) -> list[tuple[int, str, ast.AST]]:
+def _public_symbols(path: Path, source: str | None = None) -> list[tuple[int, str, ast.AST]]:
     """Return public symbols plus private interface declarations in *path*."""
     tree = ast.parse(
         path.read_text(encoding="utf-8") if source is None else source,
@@ -52,9 +47,7 @@ def _public_symbols(
     )
     symbols: list[tuple[int, str, ast.AST]] = [(1, "module", tree)]
 
-    def visit(
-        body: list[ast.stmt], owner: str | None = None, *, interface: bool = False
-    ) -> None:
+    def visit(body: list[ast.stmt], owner: str | None = None, *, interface: bool = False) -> None:
         """Collect public definitions without descending into local functions."""
         for node in body:
             if isinstance(node, ast.ClassDef):
@@ -77,9 +70,7 @@ def _public_symbols(
 def _parameters(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
     """Return every declared parameter name for a function or method."""
     args = node.args
-    names = [
-        argument.arg for argument in (*args.posonlyargs, *args.args, *args.kwonlyargs)
-    ]
+    names = [argument.arg for argument in (*args.posonlyargs, *args.args, *args.kwonlyargs)]
     if args.vararg is not None:
         names.append(args.vararg.arg)
     if args.kwarg is not None:
@@ -132,9 +123,7 @@ def _without_docstrings(source: str) -> str:
     tree = ast.parse(source)
     for node in ast.walk(tree):
         if (
-            isinstance(
-                node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
-            )
+            isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
             and ast.get_docstring(node) is not None
         ):
             del node.body[0]
@@ -191,34 +180,27 @@ def documentation_fixes(
     for _, name, node in _public_symbols(path, source):
         scope = f"{relative}::{name}::"
         scoped = {
-            key[len(scope) :]: value
-            for key, value in vocabulary.items()
-            if key.startswith(scope)
+            key[len(scope) :]: value for key, value in vocabulary.items() if key.startswith(scope)
         }
-        if not isinstance(
-            node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
-        ):
+        if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         doc = ast.get_docstring(node)
         if doc is None and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             if node.name != "__init__" or not node.body:
                 continue
             if not all(
-                parameter == "self" or parameter in scoped
-                for parameter in _parameters(node)
+                parameter == "self" or parameter in scoped for parameter in _parameters(node)
             ):
                 continue
             statement = node.body[0]
             indent = " " * statement.col_offset
-            if statement.lineno <= node.lineno or not lines[
-                statement.lineno - 1
-            ].startswith(indent):
+            if statement.lineno <= node.lineno or not lines[statement.lineno - 1].startswith(
+                indent
+            ):
                 continue
             if lines[statement.lineno - 1][: statement.col_offset] != indent:
                 continue
-            content = _complete_function(
-                node, "! @brief Initialize the instance.", scoped
-            )
+            content = _complete_function(node, "! @brief Initialize the instance.", scoped)
             newline = "\r\n" if "\r\n" in source else "\n"
             replacement = '"""' + content.replace("\n", newline + indent)
             replacement += newline + indent + '"""' + newline + indent
@@ -231,9 +213,7 @@ def documentation_fixes(
         if not isinstance(statement, ast.Expr):
             continue
         start = offset(statement.lineno, statement.col_offset)
-        end = offset(
-            statement.end_lineno or statement.lineno, statement.end_col_offset or 0
-        )
+        end = offset(statement.end_lineno or statement.lineno, statement.end_col_offset or 0)
         literal = source[start:end]
         # Avoid rewriting escaped, concatenated or nonstandard literals.
         if not literal.startswith('"""') or not literal.endswith('"""'):
@@ -333,9 +313,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--fix", action="store_true", help="Apply safe structural fixes")
-    mode.add_argument(
-        "--diff", action="store_true", help="Preview safe structural fixes"
-    )
+    mode.add_argument("--diff", action="store_true", help="Preview safe structural fixes")
     parser.add_argument("--vocabulary", type=Path, help="JSON parameter descriptions")
     args = parser.parse_args()
     vocabulary: dict[str, str] = {}

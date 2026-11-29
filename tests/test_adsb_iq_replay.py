@@ -20,9 +20,7 @@ def test_iq_replay_to_aircraft(tmp_path, rate, chunk):
     path = tmp_path / "adsb.cu8"
     path.write_bytes(interleaved.tobytes())
     output = []
-    stats = run_iq_replay(
-        path=path, sample_rate=rate, chunk_samples=chunk, emit=output.append
-    )
+    stats = run_iq_replay(path=path, sample_rate=rate, chunk_samples=chunk, emit=output.append)
     assert stats.frames_valid == 2
     assert stats.position_fixes == 1
     assert json.loads(output[-1])["samples_processed"] == len(iq)

@@ -52,18 +52,12 @@ def replay(wav_path, pipeline, *, segment_seconds=10.0, emit=print):
                 "transcript": result.transcript,
                 "observation": asdict(result.observation),
                 "forecasts": [asdict(period) for period in result.forecasts],
-                "completed_forecasts": [
-                    asdict(item) for item in assembler.feed(result.transcript)
-                ],
+                "completed_forecasts": [asdict(item) for item in assembler.feed(result.transcript)],
             }
             emit(json.dumps(event))
             count += 1
     for item in assembler.flush():
-        emit(
-            json.dumps(
-                {"event": "noaa_forecast_completed", "completed_forecast": asdict(item)}
-            )
-        )
+        emit(json.dumps({"event": "noaa_forecast_completed", "completed_forecast": asdict(item)}))
     return count
 
 
@@ -73,9 +67,7 @@ def main():
     parser.add_argument("--frequency-hz", type=int, default=162_550_000)
     parser.add_argument("--segment-seconds", type=float, default=10.0)
     parser.add_argument("--output", type=Path, help="Write JSONL events to file")
-    parser.add_argument(
-        "--model", default=str(Path.home() / "models/vosk-model-small-en-us-0.15")
-    )
+    parser.add_argument("--model", default=str(Path.home() / "models/vosk-model-small-en-us-0.15"))
     parser.add_argument(
         "--vosk-library",
         default=None,

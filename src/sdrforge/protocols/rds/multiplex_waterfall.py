@@ -74,10 +74,7 @@ class MultiplexWaterfall:
         limit = self.width if width is None else max(0, min(width, self.width))
         marker = self.rds_column
         return [
-            [
-                (palette[value], index == marker)
-                for index, value in enumerate(row[:limit])
-            ]
+            [(palette[value], index == marker) for index, value in enumerate(row[:limit])]
             for row in self.rows
         ]
 

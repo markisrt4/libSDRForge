@@ -35,9 +35,7 @@ class GroupPositionTest(unittest.TestCase):
         decoder = RdsBlockSynchronizer()
         decoder.process(stream())
         decoder.reset()
-        self.assertEqual(
-            [g.start_bit for g in decoder.process(stream())], [0, 104, 208]
-        )
+        self.assertEqual([g.start_bit for g in decoder.process(stream())], [0, 104, 208])
 
 
 if __name__ == "__main__":

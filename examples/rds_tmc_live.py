@@ -163,13 +163,7 @@ def draw_dashboard(
         active = last_group_time is not None and time.monotonic() - last_group_time < 1
         rds_excess = status.rds_band_excess_db if status else None
         energy_present = rds_excess is not None and rds_excess >= 3.0
-        label = (
-            "CRC GROUPS"
-            if active
-            else "57 kHz ENERGY"
-            if energy_present
-            else "NOT CONFIRMED"
-        )
+        label = "CRC GROUPS" if active else "57 kHz ENERGY" if energy_present else "NOT CONFIRMED"
         line(
             21,
             f"  MULTIPLEX  0-80 kHz  |  RDS: {label}",
@@ -189,9 +183,7 @@ def draw_dashboard(
         line(23, "  " + "|" * available, 1)
         # Intensity: low blue, medium cyan, strong yellow/white.
         # RDS highlighting is a separate overlay, never proof of traffic.
-        levels = list(reversed(waterfall.render_intensity(available)))[
-            0 : max(0, height - 26)
-        ]
+        levels = list(reversed(waterfall.render_intensity(available)))[0 : max(0, height - 26)]
         palette = "  .:-=+*#"
         for index, row in enumerate(levels):
             y = 24 + index
@@ -264,9 +256,7 @@ def close_dashboard(screen, tty_fd, saved_stdin, saved_stdout):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--frequency", type=float, default=104.3, help="FM MHz (live only)"
-    )
+    parser.add_argument("--frequency", type=float, default=104.3, help="FM MHz (live only)")
     parser.add_argument(
         "--iq-file", type=Path, help="Replay recorded U8 IQ and metadata without SDR"
     )
@@ -294,15 +284,9 @@ def main() -> None:
     )
     parser.add_argument("--auto-gain", action="store_true")
     parser.add_argument("--device-index", type=int, default=0)
-    parser.add_argument(
-        "--acquisition-mode", choices=("auto", "sync", "async"), default="auto"
-    )
-    parser.add_argument(
-        "--tui", action="store_true", help="Live curses RDS/TMC dashboard"
-    )
-    parser.add_argument(
-        "--waterfall", action="store_true", help="Show waterfall at TUI startup"
-    )
+    parser.add_argument("--acquisition-mode", choices=("auto", "sync", "async"), default="auto")
+    parser.add_argument("--tui", action="store_true", help="Live curses RDS/TMC dashboard")
+    parser.add_argument("--waterfall", action="store_true", help="Show waterfall at TUI startup")
     parser.add_argument(
         "--rds-extractor-cutoff-hz",
         type=float,
@@ -346,16 +330,12 @@ def main() -> None:
     source = (
         RecordedIqSource(args.iq_file)
         if args.iq_file is not None
-        else RtlSdrSource(
-            device_index=args.device_index, acquisition_mode=args.acquisition_mode
-        )
+        else RtlSdrSource(device_index=args.device_index, acquisition_mode=args.acquisition_mode)
     )
     if args.iq_file is not None:
         source.open()
         frequency_hz = source.get_center_frequency()
-        args.seconds = args.iq_file.expanduser().stat().st_size / (
-            2 * source.get_sample_rate()
-        )
+        args.seconds = args.iq_file.expanduser().stat().st_size / (2 * source.get_sample_rate())
         if args.seconds <= 0:
             parser.error("IQ recording is empty")
     else:
@@ -577,10 +557,7 @@ def main() -> None:
                 )
                 time.sleep(0.05)
                 continue
-            if (
-                args.iq_file is not None
-                and rf_samples >= args.seconds * source.get_sample_rate()
-            ):
+            if args.iq_file is not None and rf_samples >= args.seconds * source.get_sample_rate():
                 if not args.loop:
                     break
                 source.rewind()
@@ -625,14 +602,10 @@ def main() -> None:
                     raise RuntimeError(f"audio player exited: {player.returncode}")
                 if player.stdin is None:
                     raise RuntimeError("audio player stdin unavailable")
-                player.stdin.write(
-                    (np.clip(pcm, -1.0, 1.0) * 32767).astype("<i2").tobytes()
-                )
+                player.stdin.write((np.clip(pcm, -1.0, 1.0) * 32767).astype("<i2").tobytes())
             rf_samples += len(block.samples) // 2
             if args.iq_file is not None:
-                elapsed_target = (
-                    rf_samples / source.get_sample_rate() / args.replay_speed
-                )
+                elapsed_target = rf_samples / source.get_sample_rate() / args.replay_speed
                 remaining = elapsed_target - (time.monotonic() - replay_start)
                 if remaining > 0:
                     time.sleep(remaining)
@@ -651,20 +624,12 @@ def main() -> None:
                 if output is not None:
                     output.write(json.dumps(asdict(group)) + "\n")
             snapshot = radiotext_assembler.snapshot()
-            if (
-                snapshot is not None
-                and snapshot.complete
-                and snapshot.preview != last_text
-            ):
+            if snapshot is not None and snapshot.complete and snapshot.preview != last_text:
                 last_text = snapshot.preview
                 events.append("RadioText: " + snapshot.preview)
                 events = events[-20:]
             now = time.monotonic()
-            if (
-                dashboard is not None
-                and waterfall_enabled
-                and now - last_waterfall >= 0.2
-            ):
+            if dashboard is not None and waterfall_enabled and now - last_waterfall >= 0.2:
                 waterfall.update(receiver.multiplex_preview)
                 last_waterfall = now
             if dashboard is not None and now - last_dashboard >= 0.2:

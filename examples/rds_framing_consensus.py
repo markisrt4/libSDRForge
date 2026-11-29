@@ -120,8 +120,7 @@ def analyze_framing(bits, valid, *, min_anchors=2, max_groups=30):
         "clean_a_anchors": len(positions),
         "anchor_positions": positions[:30],
         "top_votes": [
-            {"residue": r, "pi": f"0x{p:04X}", "anchors": len(v)}
-            for (r, p), v in rankings[:8]
+            {"residue": r, "pi": f"0x{p:04X}", "anchors": len(v)} for (r, p), v in rankings[:8]
         ],
         "summary": dict(summary),
         "sample_groups": groups,

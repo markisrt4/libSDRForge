@@ -38,9 +38,7 @@ def _mode(raw: dict[str, Any], fallback: RadioMode | None = None) -> RadioMode:
     return RadioMode(str(raw["name"]), int(raw["bandwidth"]), int(raw["step_hz"]))
 
 
-def _preset_id(
-    source: str, profile_key: str, index: int, frequency_hz: int, label: str
-) -> str:
+def _preset_id(source: str, profile_key: str, index: int, frequency_hz: int, label: str) -> str:
     return str(
         uuid5(
             NAMESPACE_URL,
@@ -112,11 +110,7 @@ def import_orc_radio_data(
             preset_mode = _mode(entry.get("mode") or {}, mode)
             validate_mode(preset_mode)
             frequency = int(entry["frequency_hz"])
-            if (
-                not profile.minimum_frequency_hz
-                <= frequency
-                <= profile.maximum_frequency_hz
-            ):
+            if not profile.minimum_frequency_hz <= frequency <= profile.maximum_frequency_hz:
                 raise ValueError(f"factory preset outside profile range: {path}")
             factory.append(
                 RadioPreset(
@@ -143,11 +137,7 @@ def import_orc_radio_data(
                 preset_mode = _mode(entry.get("mode") or {}, profile.default_mode)
                 validate_mode(preset_mode)
                 frequency = int(entry["frequency_hz"])
-                if (
-                    not profile.minimum_frequency_hz
-                    <= frequency
-                    <= profile.maximum_frequency_hz
-                ):
+                if not profile.minimum_frequency_hz <= frequency <= profile.maximum_frequency_hz:
                     raise ValueError(f"user preset outside profile range: {key}")
                 label = str(entry["label"]).strip()
                 if not label:

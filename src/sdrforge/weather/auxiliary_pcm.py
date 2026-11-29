@@ -35,9 +35,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--location")
     parser.add_argument("--segment-seconds", type=float, default=10.0)
     parser.add_argument("--queue-capacity", type=int, default=2)
-    parser.add_argument(
-        "--jsonl", type=Path, help="optional output file; stdout otherwise"
-    )
+    parser.add_argument("--jsonl", type=Path, help="optional output file; stdout otherwise")
     args = parser.parse_args(argv)
     output = args.jsonl.open("a", encoding="utf-8") if args.jsonl else sys.stdout
     try:

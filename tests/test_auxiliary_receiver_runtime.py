@@ -26,9 +26,7 @@ def make_runtime(*, on_start=None, on_stop=None):
             tmc_frequencies_hz=(94_700_000,),
         )
     )
-    runtime = AuxiliaryReceiverRuntime(
-        schedule, aux, on_start=on_start, on_stop=on_stop
-    )
+    runtime = AuxiliaryReceiverRuntime(schedule, aux, on_start=on_start, on_stop=on_stop)
     return primary, aux, schedule, runtime
 
 
@@ -201,9 +199,7 @@ def test_weather_pcm_generation_across_preemption():
         decoders.append(decoder)
         return decoder
 
-    runtime = AuxiliaryReceiverRuntime(
-        scheduler, receiver, noaa_decoder_factory=factory
-    )
+    runtime = AuxiliaryReceiverRuntime(scheduler, receiver, noaa_decoder_factory=factory)
     pcm = np.zeros(160, dtype=np.float32)
     frequency = 162_550_000
     try:
@@ -267,9 +263,7 @@ def test_managed_pcm_publishes_forecast_and_preserves_history():
             Recognizer(), forecasts, frequency_hz=frequency, segment_seconds=0.01
         )
 
-    runtime = AuxiliaryReceiverRuntime(
-        scheduler, receiver, noaa_decoder_factory=factory
-    )
+    runtime = AuxiliaryReceiverRuntime(scheduler, receiver, noaa_decoder_factory=factory)
     frequency = 162_550_000
     try:
         runtime.step(0)

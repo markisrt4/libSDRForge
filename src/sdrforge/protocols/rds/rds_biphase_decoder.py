@@ -124,9 +124,9 @@ class RdsBiphaseDecoder:
                 # Diagnostic hypothesis: flip the weaker half-bit sign.
                 # Guessed bits are NOT trusted CRC-clean observations.
                 second_magnitude = float(abs(np.real(sample)))
-                encoded = (
-                    first if first_magnitude >= second_magnitude else first ^ 1
-                ) ^ int(self._invert)
+                encoded = (first if first_magnitude >= second_magnitude else first ^ 1) ^ int(
+                    self._invert
+                )
                 self.soft_pair_guesses += 1
                 uncertain.append(True)
                 if self._previous is None:

@@ -109,9 +109,7 @@ class AuxiliaryReceiverScheduler:
         if self._mode is AuxiliaryMode.WEATHER:
             self._mode = AuxiliaryMode.TMC
             self._frequency = self.config.tmc_frequencies_hz[self._tmc_index]
-            self._tmc_index = (self._tmc_index + 1) % len(
-                self.config.tmc_frequencies_hz
-            )
+            self._tmc_index = (self._tmc_index + 1) % len(self.config.tmc_frequencies_hz)
         else:
             self._mode = AuxiliaryMode.WEATHER
             self._frequency = self.config.weather_frequency_hz

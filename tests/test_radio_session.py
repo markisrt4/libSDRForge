@@ -125,9 +125,7 @@ class RadioSessionTest(unittest.TestCase):
         session = RadioSession(
             frequency_hz=104_300_000, mode="mono", rf_warmup_seconds=0, source=source
         )
-        self.assertEqual(
-            (session.demodulation, session.channel_bandwidth_hz), ("WFM", 200_000)
-        )
+        self.assertEqual((session.demodulation, session.channel_bandwidth_hz), ("WFM", 200_000))
         with session:
             for mode, bandwidth in (
                 ("AM", 25_000),
@@ -151,7 +149,7 @@ class RadioSessionTest(unittest.TestCase):
             frequency_hz=104_300_000, mode="mono", rf_warmup_seconds=0, source=source
         )
         with session:
-            for index, mode in enumerate(("WFM", "AM", "NFM", "WFM", "AM")):
+            for _index, mode in enumerate(("WFM", "AM", "NFM", "WFM", "AM")):
                 session.set_demodulation(mode)
                 frame = session.read()
                 self.assertEqual(frame.audio.shape, (480,))
@@ -173,9 +171,7 @@ class RadioSessionTest(unittest.TestCase):
         session.set_demodulation("AM")
         with self.assertRaises(ValueError):
             session.set_demodulation("NFM", 10_000)
-        self.assertEqual(
-            (session.demodulation, session.channel_bandwidth_hz), ("AM", 25_000)
-        )
+        self.assertEqual((session.demodulation, session.channel_bandwidth_hz), ("AM", 25_000))
 
     def test_spectrum_continues_across_demodulation_and_iq_drop(self) -> None:
         class SpectrumSink:
@@ -190,9 +186,7 @@ class RadioSessionTest(unittest.TestCase):
                 sample_rate_hz: int,
                 timestamp_ns: int | None = None,
             ) -> bool:
-                self.snapshots.append(
-                    (len(power_db), center_frequency_hz, sample_rate_hz)
-                )
+                self.snapshots.append((len(power_db), center_frequency_hz, sample_rate_hz))
                 return True
 
         sink = SpectrumSink()

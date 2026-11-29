@@ -110,9 +110,7 @@ class RdsPersistentSynchronizer:
             if self._votes[key] <= 0:
                 del self._votes[key]
 
-    def process(
-        self, bits: np.ndarray, valid: np.ndarray | None = None
-    ) -> list[RdsGroup]:
+    def process(self, bits: np.ndarray, valid: np.ndarray | None = None) -> list[RdsGroup]:
         """!
         @brief Process the component.
 
@@ -124,13 +122,11 @@ class RdsPersistentSynchronizer:
         values = np.asarray(bits)
         if values.ndim != 1 or not np.all((values == 0) | (values == 1)):
             raise ValueError("expected one-dimensional binary bits")
-        flags = (
-            np.ones(len(values), dtype=np.bool_) if valid is None else np.asarray(valid)
-        )
+        flags = np.ones(len(values), dtype=np.bool_) if valid is None else np.asarray(valid)
         if flags.ndim != 1 or len(flags) != len(values):
             raise ValueError("valid mask must match bits")
         found: list[RdsGroup] = []
-        for bit, ok in zip(values, flags):
+        for bit, ok in zip(values, flags, strict=False):
             self._bits.append(int(bit))
             self._valid.append(bool(ok))
             self._seen += 1
@@ -166,7 +162,7 @@ class RdsPersistentSynchronizer:
                 ]
                 good = sum(block is not None for block in blocks)
                 self.clean_blocks += good
-                for name, block in zip(("A", "B", "C", "D"), blocks):
+                for name, block in zip(("A", "B", "C", "D"), blocks, strict=False):
                     if block is not None:
                         self.aligned_block_counts[name] += 1
                 self.missing_blocks += 4 - good

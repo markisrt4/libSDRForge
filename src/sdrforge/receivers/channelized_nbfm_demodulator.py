@@ -37,12 +37,8 @@ class ChannelizedNbfmDemodulator:
             raise ValueError("channelized NFM requires 240 kSPS IQ and 48 kHz PCM")
         if deviation_hz <= 0 or deemphasis_us <= 0:
             raise ValueError("deviation and deemphasis must be positive")
-        self._rf_sos = signal.iirdesign(
-            12_000, 23_000, 1, 70, fs=input_rate_hz, output="sos"
-        )
-        self._audio_sos = signal.iirdesign(
-            3_000, 5_000, 1, 60, fs=audio_rate_hz, output="sos"
-        )
+        self._rf_sos = signal.iirdesign(12_000, 23_000, 1, 70, fs=input_rate_hz, output="sos")
+        self._audio_sos = signal.iirdesign(3_000, 5_000, 1, 60, fs=audio_rate_hz, output="sos")
         self._scale = audio_rate_hz / (2 * np.pi * deviation_hz)
         self._alpha = 1 - np.exp(-1 / (audio_rate_hz * deemphasis_us * 1e-6))
         self.reset()
@@ -72,9 +68,7 @@ class ChannelizedNbfmDemodulator:
             raise ValueError("expected one-dimensional complex IQ")
         if not len(samples):
             return np.empty(0, dtype=np.float32)
-        filtered, self._rf_state = signal.sosfilt(
-            self._rf_sos, samples, zi=self._rf_state
-        )
+        filtered, self._rf_state = signal.sosfilt(self._rf_sos, samples, zi=self._rf_state)
         decimated = filtered[self._decimation_phase :: 5]
         self._decimation_phase = (self._decimation_phase - len(filtered)) % 5
         if not len(decimated):

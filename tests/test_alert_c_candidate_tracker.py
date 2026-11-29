@@ -9,9 +9,7 @@ from sdrforge.protocols.rds.rds_block_sync import RdsGroup
 
 def parse(raw: str):
     a, b, c, d = (int(word, 16) for word in raw.split())
-    result = parse_alert_c_8a(
-        RdsGroup(a, b, c, d, False, synchronization="redsea_fec_unknown")
-    )
+    result = parse_alert_c_8a(RdsGroup(a, b, c, d, False, synchronization="redsea_fec_unknown"))
     assert result is not None
     return result
 
@@ -71,9 +69,7 @@ def test_out_of_order_countdown_is_not_complete():
         "7ADA 80E3 5733 F0ED",
     ):
         tracker.process(parse(raw))
-    assert (
-        tracker.summary()["candidates"][0]["status"] == "sequence_conflict_unverified"
-    )
+    assert tracker.summary()["candidates"][0]["status"] == "sequence_conflict_unverified"
 
 
 def test_repetition_confidence_is_not_reception_verification():

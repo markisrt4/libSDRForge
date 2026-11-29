@@ -13,9 +13,7 @@ from noaa_transcript_replay import replay_transcripts
 def test_header_applies_forward_only():
     tracker = ForecastAreaTracker()
     assert (
-        tracker.observe_completed(
-            "thursday partly cloudy also the forecast for leno monroe county"
-        )
+        tracker.observe_completed("thursday partly cloudy also the forecast for leno monroe county")
         is None
     )
     assert tracker.observe_completed("tonight mostly cloudy") == "monroe county"
@@ -47,10 +45,7 @@ def test_replay_emits_area_only_after_header(tmp_path):
 def test_suspected_restart_expires_stale_area():
     tracker = ForecastAreaTracker()
     tracker.observe_completed("forecast for monroe county", "thursday")
-    assert (
-        tracker.observe_completed("thursday night clear", "thursday night")
-        == "monroe county"
-    )
+    assert tracker.observe_completed("thursday night clear", "thursday night") == "monroe county"
     assert tracker.observe_completed("today sunny", "today") is None
     assert tracker.cycle == 1
     assert tracker.cycle_warning is True
@@ -113,11 +108,7 @@ def test_multi_county_group_is_not_single_county():
 def test_multi_county_replay_preserves_group(tmp_path):
     path = tmp_path / "counties.jsonl"
     path.write_text(
-        json.dumps(
-            {
-                "transcript": "thursday sunny forecast for monroe county and macomb county"
-            }
-        )
+        json.dumps({"transcript": "thursday sunny forecast for monroe county and macomb county"})
         + "\n"
         + json.dumps({"transcript": "tonight cloudy"})
         + "\n"
@@ -137,9 +128,7 @@ def test_county_conjunction_normalization():
 
 def test_county_group_clears_on_suspected_restart():
     tracker = ForecastAreaTracker()
-    tracker.observe_completed(
-        "forecast for monroe county and macomb county", "thursday"
-    )
+    tracker.observe_completed("forecast for monroe county and macomb county", "thursday")
     assert tracker.observe_completed("thursday night clear", "thursday night") is None
     assert tracker.observed_areas == ("monroe county", "macomb county")
     assert tracker.observe_completed("today sunny", "today") is None

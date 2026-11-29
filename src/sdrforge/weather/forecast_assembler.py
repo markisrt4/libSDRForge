@@ -103,7 +103,5 @@ class NoaaForecastAssembler:
                 first_segment=first or 0,
                 last_segment=last or 0,
             )
-            for f in extract_forecasts(
-                pending, allow_sunday_alias=pending.startswith("so night")
-            )
+            for f in extract_forecasts(pending, allow_sunday_alias=pending.startswith("so night"))
         )

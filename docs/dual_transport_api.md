@@ -17,6 +17,13 @@ flowchart LR
     Stream -->|"ZeroMQ PUB/SUB"| Sub["Telemetry subscriber"]
 ```
 
+<div class="forge-diagram-legend">
+
+**Legend:** Bidirectional arrows indicate request/reply exchanges. Single arrows indicate control or telemetry flow.
+
+</div>
+
+
 ## REST receiver control
 
 | Method and path | Contract |
