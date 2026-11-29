@@ -3,7 +3,12 @@
 
 """Live ADS-B acquisition using an exclusively leased SDR source."""
 
+import time
+from collections.abc import Callable
+from uuid import uuid4
+
 from sdrforge.adsb.acquisition import AdsbIqAcquisition
+from sdrforge.adsb.snapshot import AdsbSnapshot, AdsbSnapshotPublisher
 from sdrforge.interfaces.sdr_source_if import SdrSourceIf
 
 
@@ -19,6 +24,7 @@ class LiveAdsbReceiver:
         *,
         sample_rate_hz: int = 2_000_000,
         gain_db: float | None = None,
+        on_snapshot: Callable[[AdsbSnapshot], object] | None = None,
     ) -> None:
         """!
         @brief Configure the receiver without opening hardware.
@@ -26,10 +32,14 @@ class LiveAdsbReceiver:
         @param source Exclusively leased SDR source.
         @param sample_rate_hz IQ sampling rate.
         @param gain_db Optional manual tuner gain.
+        @param on_snapshot Optional owner-thread snapshot consumer.
         """
         self._source = source
         self._rate = sample_rate_hz
         self._gain = gain_db
+        self._on_snapshot = on_snapshot
+        self._publisher = AdsbSnapshotPublisher(uuid4().hex)
+        self._next_snapshot = 0.0
         self.acquisition = AdsbIqAcquisition(sample_rate_hz)
         self.running = False
         self.hardware_released = True
@@ -45,6 +55,8 @@ class LiveAdsbReceiver:
             raise RuntimeError("Previous hardware release is unconfirmed")
         self.hardware_released = False
         self.acquisition = AdsbIqAcquisition(self._rate)
+        self._publisher = AdsbSnapshotPublisher(uuid4().hex)
+        self._next_snapshot = 0.0
         try:
             self._source.open()
             self._source.set_sample_rate(self._rate)
@@ -55,6 +67,11 @@ class LiveAdsbReceiver:
             self.close()
             raise
         self.running = True
+        try:
+            self._publish(time.monotonic())
+        except Exception:
+            self.close()
+            raise
 
     def read_once(self) -> int:
         """!
@@ -65,7 +82,12 @@ class LiveAdsbReceiver:
         if not self.running:
             raise RuntimeError("ADS-B receiver is not running")
         try:
-            return self.acquisition.feed(self._source.read_iq())
+            block = self._source.read_iq()
+            count = self.acquisition.feed(block)
+            now = block.timestamp_ns / 1e9
+            if now >= self._next_snapshot:
+                self._publish(now)
+            return count
         except Exception:
             self.close()
             raise
@@ -75,12 +97,24 @@ class LiveAdsbReceiver:
         @brief Release hardware and discard pending IQ.
         @param self The current instance.
         """
+        was_running = self.running
         self.running = False
         self.acquisition.reset()
         if self.hardware_released:
             return
-        self._source.close()
-        self.hardware_released = (
-            getattr(self._source, "hardware_released", False) is True
-            and not self._source.is_connected()
-        )
+        try:
+            self._source.close()
+            self.hardware_released = (
+                getattr(self._source, "hardware_released", False) is True
+                and not self._source.is_connected()
+            )
+        finally:
+            if was_running:
+                self._publish(time.monotonic())
+
+    def _publish(self, now: float) -> None:
+        if self._on_snapshot is not None:
+            self._on_snapshot(
+                self._publisher.capture(self.acquisition, now=now, running=self.running)
+            )
+        self._next_snapshot = now + 1.0
