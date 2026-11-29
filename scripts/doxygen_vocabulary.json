@@ -1,0 +1,14 @@
+{
+  "capacity": "Maximum number of retained records.",
+  "clock": "Callable providing the current time.",
+  "event": "Completed NOAA forecast event.",
+  "generation": "Reception generation identifier.",
+  "pcm": "Normalized mono PCM samples.",
+  "submit": "Optional telemetry submission callback.",
+  "history": "Optional forecast history store.",
+  "recognizer": "Offline speech recognizer.",
+  "forecasts": "Forecast publication service.",
+  "frequency_hz": "Reception frequency in hertz.",
+  "segment_seconds": "Transcription segment duration in seconds.",
+  "runtime": "Auxiliary receiver runtime."
+}
