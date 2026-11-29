@@ -376,8 +376,8 @@ class LiveRadioControl:
         next_receiver = time.monotonic()
         decoder: ManagedNoaaDecoder | None = None
         resampler = NoaaPcmResampler()
-        discontinuities = session._discontinuities
         try:
+            discontinuities = session._discontinuities
             while not self._stop.is_set():
                 with self._tune_lock:
                     pending = self._pending_frequency
@@ -445,7 +445,7 @@ class LiveRadioControl:
                         running=True,
                     )
                     next_receiver = now + 1.0
-        except (OSError, RuntimeError, ValueError, TypeError) as exc:
+        except (OSError, RuntimeError, ValueError, TypeError, AttributeError) as exc:
             self._error = str(exc)
         finally:
             self._audio_stop.set()
