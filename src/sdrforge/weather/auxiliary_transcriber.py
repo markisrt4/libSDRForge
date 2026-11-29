@@ -118,7 +118,9 @@ class AuxiliaryNoaaTranscriber:
             finally:
                 self._pending.task_done()
 
-    def stop(self, *, timeout: float | None = None, discard_pending: bool = False) -> None:
+    def stop(
+        self, *, timeout: float | None = None, discard_pending: bool = False
+    ) -> None:
         """!
         @brief Provide stop behavior.
         @param self The current instance.
