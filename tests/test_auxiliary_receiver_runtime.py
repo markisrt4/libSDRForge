@@ -11,6 +11,7 @@ from sdrforge.simulation.simulated_receiver import SimulatedReceiver
 from sdrforge.weather.auxiliary_scheduler import AuxiliaryScheduleConfig
 from sdrforge.weather.forecast_service import NoaaForecastService
 from sdrforge.weather.managed_noaa_decoder import ManagedNoaaDecoder
+from sdrforge.weather.managed_pcm_session import ManagedNoaaPcmSession
 from sdrforge.weather.receiver_manager import AuxiliaryReceiverManager, ReceiverService
 from sdrforge.weather.receiver_runtime import AuxiliaryReceiverRuntime
 
@@ -210,6 +211,8 @@ def test_weather_pcm_generation_across_preemption():
         runtime.step(0)
         first = runtime.weather_generation()
         assert first is not None
+        session = ManagedNoaaPcmSession(runtime, frequency_hz=frequency)
+        session.feed(pcm)
         assert runtime.feed_weather_pcm(pcm, frequency, generation=first)
         assert not runtime.feed_weather_pcm(pcm, frequency + 1, generation=first)
         lease = scheduler.acquire("map", service=ReceiverService.ADSB)
@@ -221,6 +224,11 @@ def test_weather_pcm_generation_across_preemption():
         second = runtime.weather_generation()
         assert second is not None
         assert second != first
+        with pytest.raises(RuntimeError, match="generation"):
+            session.require_weather()
+        with pytest.raises(RuntimeError, match="no longer authorized"):
+            session.feed(pcm)
+        ManagedNoaaPcmSession(runtime, frequency_hz=frequency).feed(pcm)
         assert len(decoders) == 2
         assert decoders[0] is not decoders[1]
         assert not runtime.feed_weather_pcm(pcm, frequency, generation=first)
