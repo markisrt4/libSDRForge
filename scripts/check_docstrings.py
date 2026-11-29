@@ -5,8 +5,10 @@ from __future__ import annotations
 import argparse
 import ast
 import difflib
+import io
 import json
 import re
+import tokenize
 from pathlib import Path
 
 SOURCE_ROOT = Path("src/sdrforge")
@@ -226,6 +228,9 @@ def documentation_fixes(
             continue
         if "\\" in literal or '"""' in literal[3:-3]:
             continue
+        tokens = list(tokenize.generate_tokens(io.StringIO(literal).readline))
+        if sum(token.type == tokenize.STRING for token in tokens) != 1:
+            continue
         content = doc.lstrip()
         if not content.startswith("!"):
             content = "! " + content
@@ -241,10 +246,28 @@ def documentation_fixes(
         if lines[statement.lineno - 1][:statement.col_offset] != indent:
             continue
         newline = "\r\n" if "\r\n" in source else "\n"
-        replacement = '"""' + content.replace("\n", newline + indent)
-        if "\n" in content:
-            replacement += newline + indent
-        replacement += '"""'
+        # Preserve existing physical lines when adding tags to a multiline literal.
+        if "\n" in doc:
+            raw = literal[3:-3]
+            if not raw.startswith(doc.split("\n", 1)[0]):
+                continue
+            head, _, tail = raw.partition(newline)
+            old_head = doc.split("\n", 1)[0]
+            new_head = content.split("\n", 1)[0]
+            if not content.startswith(new_head + doc[len(old_head):]):
+                continue
+            added = content[len(new_head + doc[len(old_head):]):]
+            replacement = '"""' + new_head + newline + tail
+            if added:
+                replacement = replacement.rstrip(" \t\r\n")
+                replacement += added.replace("\n", newline + indent)
+                replacement += newline + indent
+            replacement += '"""'
+        else:
+            replacement = '"""' + content.replace("\n", newline + indent)
+            if "\n" in content:
+                replacement += newline + indent
+            replacement += '"""'
         edits.append((start, end, replacement))
     boundary = len(source)
     for start, end, replacement in sorted(edits, reverse=True):
