@@ -41,6 +41,7 @@ run_checks() {
             --types) forge-ci types; return $? ;;
             --docstrings) forge-ci docs; return $? ;;
             --build) forge-ci build; return $? ;;
+            --docs) mkdir -p build/doxygen && forge-ci docs-build; return $? ;;
             --all)
                 forge-ci check -- "$@" || rc=1
                 forge-ci types || rc=1
