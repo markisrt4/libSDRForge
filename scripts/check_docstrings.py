@@ -165,10 +165,11 @@ def _complete_function(
 
 
 def documentation_fixes(
-    path: Path, vocabulary: dict[str, str] | None = None
+    path: Path, vocabulary: dict[str, str] | None = None, *, root: Path = SOURCE_ROOT
 ) -> str:
     """Return conservative structural corrections without writing the file."""
     source = path.read_bytes().decode("utf-8")
+    original = source
     lines = source.splitlines(keepends=True)
     offsets = [0]
     for line in lines:
@@ -180,8 +181,9 @@ def documentation_fixes(
 
     vocabulary = vocabulary or {}
     edits: list[tuple[int, int, str]] = []
+    relative = path.resolve().relative_to(root.resolve()).as_posix()
     for _, name, node in _public_symbols(path, source):
-        scope = f"{path.resolve().relative_to(SOURCE_ROOT.resolve()).as_posix()}::{name}::" if path.resolve().is_relative_to(SOURCE_ROOT.resolve()) else f"{path.name}::{name}::"
+        scope = f"{relative}::{name}::"
         scoped = {
             key[len(scope):]: value
             for key, value in vocabulary.items()
@@ -236,15 +238,21 @@ def documentation_fixes(
         if content == doc:
             continue
         indent = " " * statement.col_offset
+        if lines[statement.lineno - 1][:statement.col_offset] != indent:
+            continue
         newline = "\r\n" if "\r\n" in source else "\n"
         replacement = '"""' + content.replace("\n", newline + indent)
         if "\n" in content:
             replacement += newline + indent
         replacement += '"""'
         edits.append((start, end, replacement))
+    boundary = len(source)
     for start, end, replacement in sorted(edits, reverse=True):
+        if not 0 <= start <= end <= boundary:
+            raise ValueError(f"Overlapping or invalid documentation edits in {path}")
         source = source[:start] + replacement + source[end:]
-    if _without_docstrings(source) != _without_docstrings(path.read_bytes().decode("utf-8")):
+        boundary = start
+    if _without_docstrings(source) != _without_docstrings(original):
         raise ValueError(f"Executable code changed in {path}")
     return source
 
@@ -257,7 +265,7 @@ def apply_fixes(
     changed = 0
     for path in sorted(root.rglob("*.py")):
         original = path.read_bytes().decode("utf-8")
-        corrected = documentation_fixes(path, vocabulary)
+        corrected = documentation_fixes(path, vocabulary, root=root)
         if proposed is not None:
             proposed[path] = corrected
         if corrected == original:
@@ -271,6 +279,8 @@ def apply_fixes(
                 tofile=str(path),
             )), end="")
         else:
+            if path.read_bytes() != original.encode("utf-8"):
+                raise ValueError(f"Source changed during correction: {path}")
             path.write_bytes(corrected.encode("utf-8"))
     return changed
 
