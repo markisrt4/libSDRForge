@@ -38,7 +38,7 @@ class NoaaPcmResampler:
         self._phase = (self._phase - len(filtered)) % 3
         result = np.nan_to_num(result, nan=0.0, posinf=1.0, neginf=-1.0)
         np.clip(result, -1.0, 1.0, out=result)
-        return result
+        return np.asarray(result, dtype=np.float32)
 
 
 class AuxiliaryNoaaIqBridge:
