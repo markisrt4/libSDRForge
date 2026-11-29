@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from sdrforge.adsb.acquisition import AdsbIqAcquisition
 from sdrforge.adsb.snapshot import AdsbSnapshot, AdsbSnapshotPublisher
+from sdrforge.adsb.snapshot_store import AdsbSnapshotStore
 from sdrforge.interfaces.sdr_source_if import SdrSourceIf
 
 
@@ -38,6 +39,7 @@ class LiveAdsbReceiver:
         self._rate = sample_rate_hz
         self._gain = gain_db
         self._on_snapshot = on_snapshot
+        self.snapshots = AdsbSnapshotStore()
         self._publisher = AdsbSnapshotPublisher(uuid4().hex)
         self._next_snapshot = 0.0
         self.acquisition = AdsbIqAcquisition(sample_rate_hz)
@@ -113,8 +115,10 @@ class LiveAdsbReceiver:
                 self._publish(time.monotonic())
 
     def _publish(self, now: float) -> None:
+        snapshot = self._publisher.capture(
+            self.acquisition, now=now, running=self.running
+        )
+        self.snapshots.publish(snapshot)
         if self._on_snapshot is not None:
-            self._on_snapshot(
-                self._publisher.capture(self.acquisition, now=now, running=self.running)
-            )
+            self._on_snapshot(snapshot)
         self._next_snapshot = now + 1.0
