@@ -82,3 +82,63 @@ def test_unsupported_literal_is_not_rewritten(tmp_path):
     path.write_text(original, encoding="utf-8")
     assert fix(path, root=tmp_path) == original
     assert errors(tmp_path)
+
+
+def test_multiline_preserves_indented_example(tmp_path):
+    path = tmp_path / "example.py"
+    original = (
+        '"""! @brief Example."""\n'
+        'def process(value: int) -> int:\n'
+        '    """Return the value.\n'
+        '\n'
+        '    Example:\n'
+        '        process(1)\n'
+        '    """\n'
+        '    return value\n'
+    )
+    path.write_text(original, encoding="utf-8")
+    vocabulary = {"example.py::process::value": "Input value."}
+    result = fix(path, vocabulary, root=tmp_path)
+    assert "    Example:\n        process(1)\n" in result
+    assert "@param value Input value." in result
+    assert "@return The value." in result
+    path.write_text(result, encoding="utf-8")
+    assert fix(path, vocabulary, root=tmp_path) == result
+
+
+def test_explicit_optional_return_description(tmp_path):
+    path = tmp_path / "example.py"
+    path.write_text(
+        '"""! @brief Example."""\n'
+        'def lookup() -> int | None:\n'
+        '    """Look up a record."""\n'
+        '    return None\n',
+        encoding="utf-8",
+    )
+    vocabulary = {"example.py::lookup::@return": "Record or None."}
+    result = fix(path, vocabulary, root=tmp_path)
+    assert "@return Record or None." in result
+    assert not errors(tmp_path, proposed={path: result})
+
+
+def test_concatenated_literal_is_not_rewritten(tmp_path):
+    path = tmp_path / "example.py"
+    original = '"""First.""" """Second."""\n'
+    path.write_text(original, encoding="utf-8")
+    assert fix(path, root=tmp_path) == original
+
+
+def test_same_filename_in_different_directories(tmp_path):
+    vocabulary = {"first/example.py::process::value": "First input."}
+    for directory in ("first", "second"):
+        path = tmp_path / directory / "example.py"
+        path.parent.mkdir()
+        path.write_text(
+            '"""! @brief Example."""\n'
+            'def process(value: int) -> None:\n'
+            '    """Process input."""\n'
+            '    pass\n',
+            encoding="utf-8",
+        )
+        result = fix(path, vocabulary, root=tmp_path)
+        assert ("@param value First input." in result) == (directory == "first")
