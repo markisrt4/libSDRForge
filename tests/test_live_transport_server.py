@@ -44,6 +44,7 @@ def test_live_control_start_stop_with_fake_session(
         def __init__(self, **kwargs: object) -> None:
             self.receiver = type("Receiver", (), {"rds_status": None})()
             self._demodulation = "WFM"
+            self._discontinuities = 0
             self.channel_bandwidth_hz = 200_000
             self.frequency_hz = kwargs["frequency_hz"]
             self.stopped = False
@@ -145,6 +146,7 @@ def test_radio_cleanup_does_not_close_audio_with_blocked_writer() -> None:
         def __init__(self, **kwargs: object) -> None:
             self.receiver = type("Receiver", (), {"rds_status": None})()
             self._demodulation = "WFM"
+            self._discontinuities = 0
             self.channel_bandwidth_hz = 200_000
             self.frequency_hz = kwargs["frequency_hz"]
 
