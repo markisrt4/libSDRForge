@@ -1,4 +1,6 @@
-"""Thread-safe handoff of immutable ADS-B telemetry."""
+"""!
+@brief Thread-safe handoff of immutable ADS-B telemetry.
+"""
 
 import json
 from dataclasses import asdict
