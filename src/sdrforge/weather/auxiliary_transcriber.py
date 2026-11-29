@@ -118,13 +118,23 @@ class AuxiliaryNoaaTranscriber:
             finally:
                 self._pending.task_done()
 
-    def stop(self, *, timeout: float | None = None) -> None:
+    def stop(self, *, timeout: float | None = None, discard_pending: bool = False) -> None:
         """!
         @brief Provide stop behavior.
         @param self The current instance.
         @param timeout The timeout value.
+        @param discard_pending Discard obsolete queued audio instead of draining.
         """
         self._stop.set()
+        if discard_pending:
+            with self._lock:
+                self._buffer = np.empty(0, dtype=np.float32)
+                while True:
+                    try:
+                        self._pending.get_nowait()
+                    except queue.Empty:
+                        break
+                    self._pending.task_done()
         if self._worker is not None:
             self._worker.join(timeout)
             if self._worker.is_alive():
