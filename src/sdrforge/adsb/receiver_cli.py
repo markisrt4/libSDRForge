@@ -112,8 +112,12 @@ def run_iq_replay(
         elapsed_seconds=round(time.monotonic() - start, 3),
         processing_seconds=processing_seconds,
         signal_seconds=sample_count / sample_rate,
-        samples_per_second=sample_count / processing_seconds if processing_seconds else 0.0,
-        utilization=processing_seconds * sample_rate / sample_count if sample_count else 0.0,
+        samples_per_second=sample_count / processing_seconds
+        if processing_seconds
+        else 0.0,
+        utilization=processing_seconds * sample_rate / sample_count
+        if sample_count
+        else 0.0,
         crc_success_rate=(
             (stats.frames_seen - stats.crc_failures) / stats.frames_seen
             if stats.frames_seen
