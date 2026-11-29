@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
 import ast
+import difflib
 import re
 from pathlib import Path
 
@@ -115,8 +117,106 @@ def documentation_errors(root: Path = SOURCE_ROOT) -> list[str]:
     return errors
 
 
+def _without_docstrings(source: str) -> str:
+    """Return an AST fingerprint excluding leading documentation strings."""
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            if ast.get_docstring(node) is not None:
+                del node.body[0]
+    return ast.dump(tree, include_attributes=False)
+
+
+def documentation_fixes(path: Path) -> str:
+    """Return conservative structural corrections without writing the file."""
+    source = path.read_bytes().decode("utf-8")
+    lines = source.splitlines(keepends=True)
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line))
+
+    def offset(line: int, column: int) -> int:
+        prefix = lines[line - 1].encode("utf-8")[:column].decode("utf-8")
+        return offsets[line - 1] + len(prefix)
+
+    edits: list[tuple[int, int, str]] = []
+    for _, _, node in _public_symbols(path):
+        if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        doc = ast.get_docstring(node)
+        if not doc or not doc.strip("! \n\t"):
+            continue
+        statement = node.body[0]
+        if not isinstance(statement, ast.Expr):
+            continue
+        start = offset(statement.lineno, statement.col_offset)
+        end = offset(statement.end_lineno or statement.lineno, statement.end_col_offset or 0)
+        literal = source[start:end]
+        # Avoid rewriting escaped, concatenated or nonstandard literals.
+        if not literal.startswith('"""') or not literal.endswith('"""'):
+            continue
+        if "\\" in literal or '"""' in literal[3:-3]:
+            continue
+        content = doc.lstrip()
+        if not content.startswith("!"):
+            content = "! " + content
+        if "@brief" not in content:
+            description = content[1:].lstrip()
+            if description and not description.startswith(("@", "\\")):
+                content = "! @brief " + description
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            for parameter in _parameters(node):
+                pattern = rf"@param(?:\[[^]]+\])?\s+{re.escape(parameter)}\b"
+                if parameter in {"self", "cls"} and re.search(pattern, content) is None:
+                    description = "Instance of this class." if parameter == "self" else "Class receiving the call."
+                    content += f"\n@param {parameter} {description}"
+        if content == doc:
+            continue
+        indent = " " * statement.col_offset
+        newline = "\r\n" if "\r\n" in source else "\n"
+        replacement = '"""' + content.replace("\n", newline + indent)
+        if "\n" in content:
+            replacement += newline + indent
+        replacement += '"""'
+        edits.append((start, end, replacement))
+    for start, end, replacement in sorted(edits, reverse=True):
+        source = source[:start] + replacement + source[end:]
+    if _without_docstrings(source) != _without_docstrings(path.read_bytes().decode("utf-8")):
+        raise ValueError(f"Executable code changed in {path}")
+    return source
+
+
+def apply_fixes(root: Path, *, preview: bool = False) -> int:
+    """Preview or write verified docstring-only changes."""
+    changed = 0
+    for path in sorted(root.rglob("*.py")):
+        original = path.read_bytes().decode("utf-8")
+        corrected = documentation_fixes(path)
+        if corrected == original:
+            continue
+        changed += 1
+        if preview:
+            print("".join(difflib.unified_diff(
+                original.splitlines(keepends=True),
+                corrected.splitlines(keepends=True),
+                fromfile=str(path),
+                tofile=str(path),
+            )), end="")
+        else:
+            path.write_bytes(corrected.encode("utf-8"))
+    return changed
+
+
 def main() -> int:
     """Print missing documentation and return a CI-friendly status code."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--fix', action='store_true', help='Apply safe structural fixes')
+    mode.add_argument('--diff', action='store_true', help='Preview safe structural fixes')
+    args = parser.parse_args()
+    if args.fix or args.diff:
+        changed = apply_fixes(SOURCE_ROOT, preview=args.diff)
+        print(f'{changed} file(s) with safe documentation corrections.')
     errors = documentation_errors()
     if not errors:
         print("All non-private Python symbols have complete Doxygen documentation.")
