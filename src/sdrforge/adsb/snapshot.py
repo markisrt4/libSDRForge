@@ -1,4 +1,6 @@
-"""Transport-independent ADS-B receiver snapshots."""
+"""!
+@brief Transport-independent ADS-B receiver snapshots.
+"""
 
 from dataclasses import dataclass
 
