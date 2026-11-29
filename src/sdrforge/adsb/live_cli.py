@@ -36,6 +36,7 @@ def main(argv: list[str] | None = None) -> int:
     receiver = LiveAdsbReceiver(
         source, sample_rate_hz=args.sample_rate, gain_db=args.gain
     )
+
     def report(now: float) -> str:
         result = asdict(receiver.acquisition.session.statistics(now))
         result.update(receiver.acquisition.metrics())
