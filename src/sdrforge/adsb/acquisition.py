@@ -77,3 +77,24 @@ class AdsbIqAcquisition:
         self.samples_processed += len(iq)
         self.processing_seconds += time.perf_counter() - start
         return len(frames)
+
+    def metrics(self) -> dict[str, int | float]:
+        """!
+        @brief Return cumulative processing metrics for this acquisition.
+        @param self The current instance.
+        @return Sample throughput, processing utilization and discontinuities.
+        """
+        duration = self.samples_processed / self._rate
+        checked = self.session.frames_valid + self.session.crc_failures
+        return {
+            "samples_processed": self.samples_processed,
+            "sample_rate": self._rate,
+            "processing_seconds": self.processing_seconds,
+            "signal_seconds": duration,
+            "samples_per_second": self.samples_processed / self.processing_seconds
+            if self.processing_seconds
+            else 0.0,
+            "utilization": self.processing_seconds / duration if duration else 0.0,
+            "crc_success_rate": self.session.frames_valid / checked if checked else 0.0,
+            "discontinuities": self.discontinuities,
+        }
