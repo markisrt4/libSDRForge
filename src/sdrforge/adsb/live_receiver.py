@@ -1,7 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""Live ADS-B acquisition using an exclusively leased SDR source."""
+"""!
+@brief Live ADS-B acquisition using an exclusively leased SDR source.
+"""
 
 from collections.abc import Callable
 from uuid import uuid4
