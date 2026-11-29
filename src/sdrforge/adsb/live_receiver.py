@@ -3,7 +3,6 @@
 
 """Live ADS-B acquisition using an exclusively leased SDR source."""
 
-import time
 from collections.abc import Callable
 from uuid import uuid4
 
@@ -41,6 +40,7 @@ class LiveAdsbReceiver:
         self._on_snapshot = on_snapshot
         self.snapshots = AdsbSnapshotStore()
         self._publisher = AdsbSnapshotPublisher(uuid4().hex)
+        self._last_iq_time = 0.0
         self._next_snapshot = 0.0
         self.acquisition = AdsbIqAcquisition(sample_rate_hz)
         self.running = False
@@ -70,7 +70,7 @@ class LiveAdsbReceiver:
             raise
         self.running = True
         try:
-            self._publish(time.monotonic())
+            self._publish(0.0)
         except Exception:
             self.close()
             raise
@@ -85,8 +85,9 @@ class LiveAdsbReceiver:
             raise RuntimeError("ADS-B receiver is not running")
         try:
             block = self._source.read_iq()
-            count = self.acquisition.feed(block)
             now = block.timestamp_ns / 1e9
+            self._last_iq_time = max(self._last_iq_time, now)
+            count = self.acquisition.feed(block)
             if now >= self._next_snapshot:
                 self._publish(now)
             return count
