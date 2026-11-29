@@ -1121,7 +1121,9 @@ def main() -> int:
             )
         else:
             recognizer = (
-                stack.enter_context(VoskNativeAdapter(args.noaa_model, args.vosk_library))
+                stack.enter_context(
+                    VoskNativeAdapter(args.noaa_model, args.vosk_library)
+                )
                 if args.noaa_model and not args.simulate
                 else None
             )
@@ -1137,7 +1139,8 @@ def main() -> int:
             )
             radio_control.set_mode(args.mode, 0)
             manager = ReceiverManager(
-                radio_control, acquisition_token=os.environ.get("SDRFORGE_ACQUISITION_TOKEN")
+                radio_control,
+                acquisition_token=os.environ.get("SDRFORGE_ACQUISITION_TOKEN"),
             )
             radio_control._capture_manager = manager
         stack.callback(manager.close)
@@ -1157,7 +1160,9 @@ def main() -> int:
             source_type="simulated" if args.simulate else "rtl_sdr",
             radio_api=radio_api,
             noaa_history=forecasts.history if radio_control is not None else None,
-            adsb_snapshots=adsb_receiver.snapshots if adsb_receiver is not None else None,
+            adsb_snapshots=adsb_receiver.snapshots
+            if adsb_receiver is not None
+            else None,
         )
         stack.callback(rest.server_close)
         rigctl = RigctlServer(manager, "127.0.0.1", args.rigctl_port)
