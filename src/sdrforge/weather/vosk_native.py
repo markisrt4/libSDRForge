@@ -8,6 +8,7 @@ import ctypes
 import ctypes.util
 import json
 import os
+import threading
 from pathlib import Path
 from typing import Self
 
@@ -52,6 +53,7 @@ class VoskNativeAdapter:
         model = lib.vosk_model_new(os.fsencode(path))
         if not model:
             raise RuntimeError(f"Vosk could not load model: {path}")
+        self._lock = threading.Lock()
         self._lib = lib
         self._model = model
 
@@ -84,10 +86,11 @@ class VoskNativeAdapter:
         @brief Provide close behavior.
         @param self The current instance.
         """
-        model = getattr(self, "_model", None)
-        if model:
-            self._model = None
-            self._lib.vosk_model_free(model)
+        with self._lock:
+            model = getattr(self, "_model", None)
+            if model:
+                self._model = None
+                self._lib.vosk_model_free(model)
 
     def __enter__(self) -> Self:
         """!
@@ -113,6 +116,10 @@ class VoskNativeAdapter:
         @param sample_rate The sample rate value.
         @return The operation result.
         """
+        with self._lock:
+            return self._transcribe(pcm, sample_rate)
+
+    def _transcribe(self, pcm: np.ndarray, sample_rate: int) -> str:
         if not getattr(self, "_model", None):
             raise RuntimeError("Vosk model is closed")
         if sample_rate <= 0:
