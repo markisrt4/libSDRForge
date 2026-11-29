@@ -11,7 +11,7 @@ class ManagedNoaaPcmSession:
     """Bind one DSP bridge to one authorized weather acquisition generation."""
 
     def __init__(self, runtime: AuxiliaryReceiverRuntime, *, frequency_hz: int) -> None:
-        self._runtime  =  runtime
+        self._runtime = runtime
         self._frequency_hz = frequency_hz
         generation = runtime.weather_generation()
         if generation is None:
