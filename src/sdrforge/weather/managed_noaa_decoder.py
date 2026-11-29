@@ -71,7 +71,7 @@ class ManagedNoaaDecoder:
         self._generation = None
         if generation is not None:
             self._forecasts.end_session(generation)
-        self._worker.stop(timeout=5.0)
+        self._worker.stop(timeout=5.0, discard_pending=True)
 
     def status(self) -> dict[str, object]:
         """! @brief Return session-local transcription metrics without exposing PCM.
