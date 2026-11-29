@@ -1,4 +1,4 @@
-"""Session-scoped NOAA decoder using externally owned PCM acquisition."""
+"""! @brief Session-scoped NOAA decoder using externally owned PCM acquisition."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from .transcription import NoaaTranscriptionPipeline, OfflineSpeechRecognizer
 
 
 class ManagedNoaaDecoder:
-    """Single-use decoder for one authorized NOAA reception session."""
+    """! @brief Single-use decoder for one authorized NOAA reception session."""
 
     def __init__(
         self,
@@ -21,6 +21,13 @@ class ManagedNoaaDecoder:
         frequency_hz: int,
         segment_seconds: float = 10.0,
     ) -> None:
+        """! @brief Initialize the instance.
+        @param self Instance of this class.
+        @param recognizer Offline speech recognizer.
+        @param forecasts Forecast publication service.
+        @param frequency_hz Reception frequency in hertz.
+        @param segment_seconds Transcription segment duration in seconds.
+        """
         self._forecasts = forecasts
         self._generation: int | None = None
         self._used = False
@@ -32,7 +39,9 @@ class ManagedNoaaDecoder:
         )
 
     def start(self) -> None:
-        """Activate a fresh generation after acquisition has been authorized."""
+        """! @brief Activate a fresh generation after acquisition has been authorized.
+        @param self Instance of this class.
+        """
         if self._used:
             raise RuntimeError("NOAA decoder sessions cannot be reused")
         self._used = True
@@ -46,13 +55,18 @@ class ManagedNoaaDecoder:
             raise
 
     def feed(self, pcm: np.ndarray) -> None:
-        """Accept normalized 16 kHz mono PCM from the authorized receiver."""
+        """! @brief Accept normalized 16 kHz mono PCM from the authorized receiver.
+        @param self Instance of this class.
+        @param pcm Normalized mono PCM samples.
+        """
         if self._generation is None:
             raise RuntimeError("NOAA decoder is inactive")
         self._worker.feed(pcm)
 
     def stop(self) -> None:
-        """Invalidate publication before draining the transcription worker."""
+        """! @brief Invalidate publication before draining the transcription worker.
+        @param self Instance of this class.
+        """
         generation = self._generation
         self._generation = None
         if generation is not None:
@@ -60,7 +74,10 @@ class ManagedNoaaDecoder:
         self._worker.stop(timeout=5.0)
 
     def status(self) -> dict[str, object]:
-        """Return session-local transcription metrics without exposing PCM."""
+        """! @brief Return session-local transcription metrics without exposing PCM.
+        @param self Instance of this class.
+        @return Session-local transcription metrics without exposing PCM.
+        """
         return {
             "active": self._generation is not None,
             "frequency_hz": self._frequency_hz,

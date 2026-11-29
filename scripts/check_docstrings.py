@@ -42,7 +42,9 @@ def _is_interface(node: ast.ClassDef) -> bool:
     )
 
 
-def _public_symbols(path: Path, source: str | None = None) -> list[tuple[int, str, ast.AST]]:
+def _public_symbols(
+    path: Path, source: str | None = None
+) -> list[tuple[int, str, ast.AST]]:
     """Return public symbols plus private interface declarations in *path*."""
     tree = ast.parse(
         path.read_text(encoding="utf-8") if source is None else source,
@@ -130,7 +132,9 @@ def _without_docstrings(source: str) -> str:
     tree = ast.parse(source)
     for node in ast.walk(tree):
         if (
-            isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef))
+            isinstance(
+                node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+            )
             and ast.get_docstring(node) is not None
         ):
             del node.body[0]
@@ -187,11 +191,13 @@ def documentation_fixes(
     for _, name, node in _public_symbols(path, source):
         scope = f"{relative}::{name}::"
         scoped = {
-            key[len(scope):]: value
+            key[len(scope) :]: value
             for key, value in vocabulary.items()
             if key.startswith(scope)
         }
-        if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+        if not isinstance(
+            node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        ):
             continue
         doc = ast.get_docstring(node)
         if doc is None and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -204,11 +210,15 @@ def documentation_fixes(
                 continue
             statement = node.body[0]
             indent = " " * statement.col_offset
-            if statement.lineno <= node.lineno or not lines[statement.lineno - 1].startswith(indent):
+            if statement.lineno <= node.lineno or not lines[
+                statement.lineno - 1
+            ].startswith(indent):
                 continue
-            if lines[statement.lineno - 1][:statement.col_offset] != indent:
+            if lines[statement.lineno - 1][: statement.col_offset] != indent:
                 continue
-            content = _complete_function(node, "! @brief Initialize the instance.", scoped)
+            content = _complete_function(
+                node, "! @brief Initialize the instance.", scoped
+            )
             newline = "\r\n" if "\r\n" in source else "\n"
             replacement = '"""' + content.replace("\n", newline + indent)
             replacement += newline + indent + '"""' + newline + indent
@@ -221,7 +231,9 @@ def documentation_fixes(
         if not isinstance(statement, ast.Expr):
             continue
         start = offset(statement.lineno, statement.col_offset)
-        end = offset(statement.end_lineno or statement.lineno, statement.end_col_offset or 0)
+        end = offset(
+            statement.end_lineno or statement.lineno, statement.end_col_offset or 0
+        )
         literal = source[start:end]
         # Avoid rewriting escaped, concatenated or nonstandard literals.
         if not literal.startswith('"""') or not literal.endswith('"""'):
@@ -243,7 +255,7 @@ def documentation_fixes(
         if content == doc:
             continue
         indent = " " * statement.col_offset
-        if lines[statement.lineno - 1][:statement.col_offset] != indent:
+        if lines[statement.lineno - 1][: statement.col_offset] != indent:
             continue
         newline = "\r\n" if "\r\n" in source else "\n"
         # Preserve existing physical lines when adding tags to a multiline literal.
@@ -251,12 +263,12 @@ def documentation_fixes(
             raw = literal[3:-3]
             if not raw.startswith(doc.split("\n", 1)[0]):
                 continue
-            head, _, tail = raw.partition(newline)
+            _head, _, tail = raw.partition(newline)
             old_head = doc.split("\n", 1)[0]
             new_head = content.split("\n", 1)[0]
-            if not content.startswith(new_head + doc[len(old_head):]):
+            if not content.startswith(new_head + doc[len(old_head) :]):
                 continue
-            added = content[len(new_head + doc[len(old_head):]):]
+            added = content[len(new_head + doc[len(old_head) :]) :]
             replacement = '"""' + new_head + newline + tail
             if added:
                 replacement = replacement.rstrip(" \t\r\n")
@@ -281,7 +293,10 @@ def documentation_fixes(
 
 
 def apply_fixes(
-    root: Path, *, preview: bool = False, vocabulary: dict[str, str] | None = None,
+    root: Path,
+    *,
+    preview: bool = False,
+    vocabulary: dict[str, str] | None = None,
     proposed: dict[Path, str] | None = None,
 ) -> int:
     """Preview or write verified docstring-only changes."""
@@ -295,12 +310,17 @@ def apply_fixes(
             continue
         changed += 1
         if preview:
-            print("".join(difflib.unified_diff(
-                original.splitlines(keepends=True),
-                corrected.splitlines(keepends=True),
-                fromfile=str(path),
-                tofile=str(path),
-            )), end="")
+            print(
+                "".join(
+                    difflib.unified_diff(
+                        original.splitlines(keepends=True),
+                        corrected.splitlines(keepends=True),
+                        fromfile=str(path),
+                        tofile=str(path),
+                    )
+                ),
+                end="",
+            )
         else:
             if path.read_bytes() != original.encode("utf-8"):
                 raise ValueError(f"Source changed during correction: {path}")
@@ -312,26 +332,32 @@ def main() -> int:
     """Print missing documentation and return a CI-friendly status code."""
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument('--fix', action='store_true', help='Apply safe structural fixes')
-    mode.add_argument('--diff', action='store_true', help='Preview safe structural fixes')
+    mode.add_argument("--fix", action="store_true", help="Apply safe structural fixes")
+    mode.add_argument(
+        "--diff", action="store_true", help="Preview safe structural fixes"
+    )
     parser.add_argument("--vocabulary", type=Path, help="JSON parameter descriptions")
     args = parser.parse_args()
     vocabulary: dict[str, str] = {}
     if args.vocabulary:
         vocabulary = json.loads(args.vocabulary.read_text(encoding="utf-8"))
         if not isinstance(vocabulary, dict) or not all(
-            isinstance(key, str) and key.count("::") == 2
-            and isinstance(value, str) and value.strip()
-            and not any(char in value for char in ('\n', '\r', '\\', '"', '@'))
+            isinstance(key, str)
+            and key.count("::") == 2
+            and isinstance(value, str)
+            and value.strip()
+            and not any(char in value for char in ("\n", "\r", "\\", '"', "@"))
             for key, value in vocabulary.items()
         ):
-            parser.error("Vocabulary must map file::symbol::parameter (or @return) to plain descriptions")
+            parser.error(
+                "Vocabulary must map file::symbol::parameter (or @return) to plain descriptions"
+            )
     proposed: dict[Path, str] = {}
     if args.fix or args.diff:
         changed = apply_fixes(
             SOURCE_ROOT, preview=args.diff, vocabulary=vocabulary, proposed=proposed
         )
-        print(f'{changed} file(s) with safe documentation corrections.')
+        print(f"{changed} file(s) with safe documentation corrections.")
     errors = documentation_errors(proposed=proposed if args.diff else None)
     if not errors:
         print("All non-private Python symbols have complete Doxygen documentation.")

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Authoritative in-process history of completed NOAA RF forecasts."""
+"""! @brief Authoritative in-process history of completed NOAA RF forecasts."""
 
 from __future__ import annotations
 
@@ -12,11 +12,16 @@ from uuid import uuid4
 
 
 class NoaaForecastHistory:
-    """Retain bounded broadcast history independently of telemetry consumers."""
+    """! @brief Retain bounded broadcast history independently of telemetry consumers."""
 
     def __init__(
         self, *, capacity: int = 128, clock: Callable[[], float] = time
     ) -> None:
+        """! @brief Initialize the instance.
+        @param self Instance of this class.
+        @param capacity Maximum number of retained records.
+        @param clock Callable providing the current time.
+        """
         if capacity < 1:
             raise ValueError("capacity must be positive")
         self._clock = clock
@@ -26,7 +31,11 @@ class NoaaForecastHistory:
         self._sequence = 0
 
     def record(self, event: Mapping[str, object]) -> dict[str, object]:
-        """Record a completed forecast before publishing it to consumers."""
+        """! @brief Record a completed forecast before publishing it to consumers.
+        @param self Instance of this class.
+        @param event Completed NOAA forecast event.
+        @return Copy of the stored forecast record.
+        """
         if event.get("event") != "noaa_forecast_completed":
             raise ValueError("expected noaa_forecast_completed")
         completed = event.get("completed_forecast")
@@ -44,17 +53,26 @@ class NoaaForecastHistory:
             return deepcopy(record)
 
     def latest(self) -> dict[str, object] | None:
-        """Return the latest record without exposing mutable internal state."""
+        """! @brief Return the latest record without exposing mutable internal state.
+        @param self Instance of this class.
+        @return The latest record without exposing mutable internal state.
+        """
         with self._lock:
             return deepcopy(self._records[-1]) if self._records else None
 
     def history(self) -> list[dict[str, object]]:
-        """Return retained records in reception order."""
+        """! @brief Return retained records in reception order.
+        @param self Instance of this class.
+        @return Retained records in reception order.
+        """
         with self._lock:
             return deepcopy(list(self._records))
 
     def status(self) -> dict[str, object]:
-        """Describe retained data, without claiming the receiver is running."""
+        """! @brief Describe retained data, without claiming the receiver is running.
+        @param self Instance of this class.
+        @return Forecast history status and reception metadata.
+        """
         with self._lock:
             latest = self._records[-1] if self._records else None
             received_at = latest["received_at"] if latest is not None else None

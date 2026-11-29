@@ -3,7 +3,9 @@
 from pathlib import Path
 from runpy import run_path
 
-_TOOL = run_path(str(Path(__file__).resolve().parents[1] / "scripts/check_docstrings.py"))
+_TOOL = run_path(
+    str(Path(__file__).resolve().parents[1] / "scripts/check_docstrings.py")
+)
 fix = _TOOL["documentation_fixes"]
 apply = _TOOL["apply_fixes"]
 errors = _TOOL["documentation_errors"]
@@ -13,12 +15,12 @@ def test_scoped_vocabulary_and_idempotency(tmp_path):
     path = tmp_path / "example.py"
     path.write_text(
         '"""! @brief Example."""\n'
-        'def first(value: int) -> int:\n'
+        "def first(value: int) -> int:\n"
         '    """Return the value."""\n'
-        '    return value  # preserve this\n'
-        'def second(value: int) -> int:\n'
+        "    return value  # preserve this\n"
+        "def second(value: int) -> int:\n"
         '    """Return the value."""\n'
-        '    return value\n',
+        "    return value\n",
         encoding="utf-8",
     )
     vocabulary = {"example.py::first::value": "First input."}
@@ -35,10 +37,10 @@ def test_preview_constructor_unicode_crlf(tmp_path):
     path = tmp_path / "example.py"
     original = (
         '"""Example café."""\r\n'
-        'class Example:\r\n'
+        "class Example:\r\n"
         '    """Example class."""\r\n'
-        '    def __init__(self, value: int) -> None:\r\n'
-        '        self.value = value\r\n'
+        "    def __init__(self, value: int) -> None:\r\n"
+        "        self.value = value\r\n"
     ).encode()
     path.write_bytes(original)
     vocabulary = {"example.py::Example.__init__::value": "Initial value."}
@@ -60,10 +62,10 @@ def test_async_variadic_and_compound_return(tmp_path):
     path = tmp_path / "example.py"
     path.write_text(
         '"""! @brief Example."""\n'
-        '@decorator\n'
-        'async def process(value, /, *args, flag=False, **kwargs) -> int:\n'
+        "@decorator\n"
+        "async def process(value, /, *args, flag=False, **kwargs) -> int:\n"
         '    """Process input and return a count."""\n'
-        '    return 1\n',
+        "    return 1\n",
         encoding="utf-8",
     )
     vocabulary = {
@@ -88,13 +90,13 @@ def test_multiline_preserves_indented_example(tmp_path):
     path = tmp_path / "example.py"
     original = (
         '"""! @brief Example."""\n'
-        'def process(value: int) -> int:\n'
+        "def process(value: int) -> int:\n"
         '    """Return the value.\n'
-        '\n'
-        '    Example:\n'
-        '        process(1)\n'
+        "\n"
+        "    Example:\n"
+        "        process(1)\n"
         '    """\n'
-        '    return value\n'
+        "    return value\n"
     )
     path.write_text(original, encoding="utf-8")
     vocabulary = {"example.py::process::value": "Input value."}
@@ -110,9 +112,9 @@ def test_explicit_optional_return_description(tmp_path):
     path = tmp_path / "example.py"
     path.write_text(
         '"""! @brief Example."""\n'
-        'def lookup() -> int | None:\n'
+        "def lookup() -> int | None:\n"
         '    """Look up a record."""\n'
-        '    return None\n',
+        "    return None\n",
         encoding="utf-8",
     )
     vocabulary = {"example.py::lookup::@return": "Record or None."}
@@ -135,9 +137,9 @@ def test_same_filename_in_different_directories(tmp_path):
         path.parent.mkdir()
         path.write_text(
             '"""! @brief Example."""\n'
-            'def process(value: int) -> None:\n'
+            "def process(value: int) -> None:\n"
             '    """Process input."""\n'
-            '    pass\n',
+            "    pass\n",
             encoding="utf-8",
         )
         result = fix(path, vocabulary, root=tmp_path)
