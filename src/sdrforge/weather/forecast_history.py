@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""! @brief Authoritative in-process history of completed NOAA RF forecasts."""
+"""Authoritative in-process history of completed NOAA RF forecasts."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ class NoaaForecastHistory:
     """! @brief Retain bounded broadcast history independently of telemetry consumers."""
 
     def __init__(
-        self, *, capacity: int = 128, clock: Callable[[], float] = time
+        self, *, capacity: int=128, clock: Callable[[], float] = time
     ) -> None:
         """! @brief Initialize the instance.
         @param self Instance of this class.
@@ -34,7 +34,6 @@ class NoaaForecastHistory:
         """! @brief Record a completed forecast before publishing it to consumers.
         @param self Instance of this class.
         @return Copy of the stored forecast record.
-        @param event Completed NOAA forecast event.
         """
         if event.get("event") != "noaa_forecast_completed":
             raise ValueError("expected noaa_forecast_completed")
