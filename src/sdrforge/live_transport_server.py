@@ -37,7 +37,10 @@ from sdrforge.protocols.rigctl.server import RigctlServer
 from sdrforge.session import RadioSession
 from sdrforge.telemetry.iq_observer import IqSpectrumObserver
 from sdrforge.telemetry.stream import TelemetryStream
+from sdrforge.weather.auxiliary_iq import NoaaPcmResampler
 from sdrforge.weather.forecast_service import NoaaForecastService
+from sdrforge.weather.managed_noaa_decoder import ManagedNoaaDecoder
+from sdrforge.weather.vosk_native import VoskNativeAdapter
 
 if TYPE_CHECKING:
     from sdrforge.adapters.rtl_sdr import RtlSdrSource
@@ -227,6 +230,8 @@ class LiveRadioControl:
         rds_enabled: bool = True,
         warmup_seconds: float = 2.0,
         simulate: bool = False,
+        noaa_recognizer: VoskNativeAdapter | None = None,
+        noaa_forecasts: NoaaForecastService | None = None,
     ) -> None:
         """! @brief Initialize controller state and resources.
         @param self Instance.
@@ -236,6 +241,8 @@ class LiveRadioControl:
         @param rds_enabled Enable broadcast RDS decoding.
         @param warmup_seconds RF warmup duration in seconds.
         @param simulate Use synthetic acquisition instead of USB hardware.
+        @param noaa_recognizer Optional offline NOAA recognizer.
+        @param noaa_forecasts Shared forecast publication service.
         """
         self.frequency_hz = frequency_hz
         self.gain_db = gain_db
@@ -246,6 +253,8 @@ class LiveRadioControl:
         self.warmup_seconds = warmup_seconds
         self.stream = stream
         self.simulate = simulate
+        self._noaa_recognizer = noaa_recognizer
+        self._noaa_forecasts = noaa_forecasts
         self.device_serial: str | None = None
         self.audio = LocalAudioSink()
         self._audio_error: str | None = None
@@ -365,6 +374,9 @@ class LiveRadioControl:
         if session is None:
             return
         next_receiver = time.monotonic()
+        decoder: ManagedNoaaDecoder | None = None
+        resampler = NoaaPcmResampler()
+        discontinuities = session._discontinuities
         try:
             while not self._stop.is_set():
                 with self._tune_lock:
@@ -388,6 +400,9 @@ class LiveRadioControl:
                             self.frequency_hz = session.frequency_hz
                 if pending_mode is not None or pending is not None or centered:
                     self.audio.reset_buffer()
+                    if decoder is not None:
+                        decoder.stop()
+                        decoder = None
                 try:
                     frame = session.read()
                 except ValueError as exc:
@@ -396,6 +411,29 @@ class LiveRadioControl:
                     if "unexpected source center frequency" in str(exc):
                         continue
                     raise
+                if session._discontinuities != discontinuities:
+                    discontinuities = session._discontinuities
+                    if decoder is not None:
+                        decoder.stop()
+                        decoder = None
+                if (
+                    self._noaa_recognizer is not None
+                    and self._noaa_forecasts is not None
+                    and session._demodulation == "NFM"
+                    and session.frequency_hz in range(162_400_000, 162_550_001, 25_000)
+                ):
+                    if decoder is None:
+                        resampler = NoaaPcmResampler()
+                        decoder = ManagedNoaaDecoder(
+                            self._noaa_recognizer,
+                            self._noaa_forecasts,
+                            frequency_hz=session.frequency_hz,
+                        )
+                        decoder.start()
+                    decoder.feed(resampler.process(frame.audio))
+                elif decoder is not None:
+                    decoder.stop()
+                    decoder = None
                 self.audio.submit_pcm(frame.audio)
                 now = time.monotonic()
                 if now >= next_receiver:
@@ -412,6 +450,8 @@ class LiveRadioControl:
         finally:
             self._audio_stop.set()
             try:
+                if decoder is not None:
+                    decoder.stop()
                 self.capture.stop()
             finally:
                 try:
@@ -852,6 +892,8 @@ def main() -> int:
     parser.add_argument("--gain", type=float, default=29.7)
     parser.add_argument("--warmup", type=float, default=2.0)
     parser.add_argument("--no-rds", action="store_true")
+    parser.add_argument("--noaa-model", default=os.environ.get("SDRFORGE_NOAA_MODEL"))
+    parser.add_argument("--vosk-library", default=os.environ.get("SDRFORGE_VOSK_LIBRARY"))
     parser.add_argument(
         "--simulate", action="store_true", help="Use synthetic IQ; no USB needed"
     )
@@ -1019,6 +1061,12 @@ def main() -> int:
             print("Inspect listeners with: sudo ss -ltnp", flush=True)
             return 1
         stack.callback(stream.stop)
+        forecasts = NoaaForecastService(stream.submit)
+        recognizer = (
+            stack.enter_context(VoskNativeAdapter(args.noaa_model, args.vosk_library))
+            if args.noaa_model and not args.simulate
+            else None
+        )
         control = LiveRadioControl(
             stream,
             frequency_hz=round(args.frequency * 1_000_000),
@@ -1026,6 +1074,8 @@ def main() -> int:
             rds_enabled=not args.no_rds,
             warmup_seconds=args.warmup,
             simulate=args.simulate,
+            noaa_recognizer=recognizer,
+            noaa_forecasts=forecasts,
         )
         control.set_mode(args.mode, 0)
         manager = ReceiverManager(
@@ -1040,7 +1090,6 @@ def main() -> int:
         presets_path = args.presets_path or default_preset_path()
         preset_service = PresetService(catalog, JsonPresetStore(presets_path))
         radio_api = RadioApi(catalog, preset_service, factory_presets=factory_presets)
-        forecasts = NoaaForecastService(stream.submit)
         rest = RestControlServer(
             manager,
             "127.0.0.1",
