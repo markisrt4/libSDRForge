@@ -83,9 +83,11 @@ def run_iq_replay(
     receiver = StreamingAdsbDemodulator(sample_rate)
     session = AdsbReceiverSession()
     sample_count = 0
+    processing_seconds = 0.0
     start = time.monotonic()
     with Path(path).open("rb") as stream:
         while data := stream.read(chunk_samples * 2):
+            processing_start = time.perf_counter()
             pairs = np.frombuffer(data[: len(data) // 2 * 2], dtype=np.uint8)
             if len(pairs) == 0:
                 continue
@@ -101,12 +103,22 @@ def run_iq_replay(
                         f"lat={aircraft.latitude} lon={aircraft.longitude}"
                     )
             sample_count += len(iq)
+            processing_seconds += time.perf_counter() - processing_start
     stats = session.statistics(sample_count / sample_rate)
     result = dict(stats.__dict__)
     result.update(
         samples_processed=sample_count,
         sample_rate=sample_rate,
         elapsed_seconds=round(time.monotonic() - start, 3),
+        processing_seconds=processing_seconds,
+        signal_seconds=sample_count / sample_rate,
+        samples_per_second=sample_count / processing_seconds if processing_seconds else 0.0,
+        utilization=processing_seconds * sample_rate / sample_count if sample_count else 0.0,
+        crc_success_rate=(
+            (stats.frames_seen - stats.crc_failures) / stats.frames_seen
+            if stats.frames_seen
+            else 0.0
+        ),
     )
     emit(json.dumps(result, sort_keys=True))
     return stats
