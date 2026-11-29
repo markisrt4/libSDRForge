@@ -151,6 +151,8 @@ def _complete_function(
         if description and re.search(pattern, content) is None:
             content += f"\n@param {parameter} {description}"
     if _returns_value(node) and "@return" not in content:
+        if description := vocabulary.get("@return"):
+            return content + f"\n@return {description}"
         match = re.search(
             r"@brief\s+(?:Returns?\s+|[^\n@]+?\band return\s+)([^\n@]+)",
             content,
@@ -178,7 +180,13 @@ def documentation_fixes(
 
     vocabulary = vocabulary or {}
     edits: list[tuple[int, int, str]] = []
-    for _, _, node in _public_symbols(path, source):
+    for _, name, node in _public_symbols(path, source):
+        scope = f"{path.resolve().relative_to(SOURCE_ROOT.resolve()).as_posix()}::{name}::" if path.resolve().is_relative_to(SOURCE_ROOT.resolve()) else f"{path.name}::{name}::"
+        scoped = {
+            key[len(scope):]: value
+            for key, value in vocabulary.items()
+            if key.startswith(scope)
+        }
         if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         doc = ast.get_docstring(node)
@@ -186,7 +194,7 @@ def documentation_fixes(
             if node.name != "__init__" or not node.body:
                 continue
             if not all(
-                parameter == "self" or parameter in vocabulary
+                parameter == "self" or parameter in scoped
                 for parameter in _parameters(node)
             ):
                 continue
@@ -196,7 +204,7 @@ def documentation_fixes(
                 continue
             if lines[statement.lineno - 1][:statement.col_offset] != indent:
                 continue
-            content = _complete_function(node, "! @brief Initialize the instance.", vocabulary)
+            content = _complete_function(node, "! @brief Initialize the instance.", scoped)
             newline = "\r\n" if "\r\n" in source else "\n"
             replacement = '"""' + content.replace("\n", newline + indent)
             replacement += newline + indent + '"""' + newline + indent
@@ -224,7 +232,7 @@ def documentation_fixes(
             if description and not description.startswith(("@", "\\")):
                 content = "! @brief " + description
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            content = _complete_function(node, content, vocabulary)
+            content = _complete_function(node, content, scoped)
         if content == doc:
             continue
         indent = " " * statement.col_offset
@@ -279,11 +287,12 @@ def main() -> int:
     if args.vocabulary:
         vocabulary = json.loads(args.vocabulary.read_text(encoding="utf-8"))
         if not isinstance(vocabulary, dict) or not all(
-            isinstance(key, str) and isinstance(value, str) and value.strip()
+            isinstance(key, str) and key.count("::") == 2
+            and isinstance(value, str) and value.strip()
             and not any(char in value for char in ('\n', '\r', '\\', '"', '@'))
             for key, value in vocabulary.items()
         ):
-            parser.error("Vocabulary must map names to plain single-line descriptions")
+            parser.error("Vocabulary must map file::symbol::parameter (or @return) to plain descriptions")
     proposed: dict[Path, str] = {}
     if args.fix or args.diff:
         changed = apply_fixes(
