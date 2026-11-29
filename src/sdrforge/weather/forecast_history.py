@@ -89,3 +89,7 @@ class NoaaForecastHistory:
                 "reception_age_seconds": age,
                 "receiver_running": None,
             }
+
+
+def forge_ci_safety_probe() -> None:
+    pass
