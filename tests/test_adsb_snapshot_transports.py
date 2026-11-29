@@ -2,9 +2,9 @@
 
 import json
 from threading import Thread
+from unittest.mock import Mock
 from urllib.error import HTTPError
 from urllib.request import urlopen
-from unittest.mock import Mock
 
 import pytest
 
