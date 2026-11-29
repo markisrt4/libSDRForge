@@ -893,7 +893,9 @@ def main() -> int:
     parser.add_argument("--warmup", type=float, default=2.0)
     parser.add_argument("--no-rds", action="store_true")
     parser.add_argument("--noaa-model", default=os.environ.get("SDRFORGE_NOAA_MODEL"))
-    parser.add_argument("--vosk-library", default=os.environ.get("SDRFORGE_VOSK_LIBRARY"))
+    parser.add_argument(
+        "--vosk-library", default=os.environ.get("SDRFORGE_VOSK_LIBRARY")
+    )
     parser.add_argument(
         "--simulate", action="store_true", help="Use synthetic IQ; no USB needed"
     )
