@@ -54,9 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     if not receiver.hardware_released:
         raise RuntimeError("ADS-B hardware release unconfirmed")
     print(
-        json.dumps(
-            asdict(receiver.acquisition.session.statistics(time.monotonic()))
-        ),
+        json.dumps(asdict(receiver.acquisition.session.statistics(time.monotonic()))),
         flush=True,
     )
     return 0
