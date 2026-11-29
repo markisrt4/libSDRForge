@@ -36,6 +36,11 @@ def main(argv: list[str] | None = None) -> int:
     receiver = LiveAdsbReceiver(
         source, sample_rate_hz=args.sample_rate, gain_db=args.gain
     )
+    def report(now: float) -> str:
+        result = asdict(receiver.acquisition.session.statistics(now))
+        result.update(receiver.acquisition.metrics())
+        return json.dumps(result)
+
     count = 0
     deadline = time.monotonic() + 1.0
     try:
@@ -45,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
             count += 1
             now = time.monotonic()
             if now >= deadline:
-                print(json.dumps(asdict(receiver.acquisition.session.statistics(now))))
+                print(report(now), flush=True)
                 deadline = now + 1.0
     except KeyboardInterrupt:
         pass
@@ -53,10 +58,7 @@ def main(argv: list[str] | None = None) -> int:
         receiver.close()
     if not receiver.hardware_released:
         raise RuntimeError("ADS-B hardware release unconfirmed")
-    print(
-        json.dumps(asdict(receiver.acquisition.session.statistics(time.monotonic()))),
-        flush=True,
-    )
+    print(report(time.monotonic()), flush=True)
     return 0
 
 
