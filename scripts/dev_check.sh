@@ -32,6 +32,16 @@ run_checks() {
     echo "=== Python environment ==="
     command -v python
     python -c 'from pathlib import Path; import sdrforge; p = Path(sdrforge.__file__).resolve(); print(p); assert p.is_relative_to(Path("src").resolve()), "Not importing checkout"' || return 1
+    # Delegate only equivalent, argument-free gates during the migration.
+    # Keep the legacy path available for environments without the pinned wheel.
+    if [ "$#" -eq 0 ] && python -c 'from importlib.metadata import version; assert version("forge-ci") == "0.1.0"' 2>/dev/null; then
+        case "$mode" in
+            --lint) forge-ci check; return $? ;;
+            --types) forge-ci types; return $? ;;
+            --docstrings) forge-ci docs; return $? ;;
+            --build) forge-ci build; return $? ;;
+        esac
+    fi
     local pytest_args=("$@")
     if [ "$#" -eq 0 ]; then set -- .; fi
     if [ "$mode" = --all ] || [ "$mode" = --lint ]; then
