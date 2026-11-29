@@ -12,6 +12,35 @@ from scipy import signal
 from sdrforge.receivers.nbfm_mono_demodulator import NbfmMonoDemodulator
 
 
+class NoaaPcmResampler:
+    """! @brief Stateful 48 kHz to 16 kHz mono PCM conversion."""
+
+    def __init__(self) -> None:
+        """! @brief Initialize filter history and decimation phase.
+        @param self Instance.
+        """
+        self._fir = signal.firwin(97, 7_200, fs=48_000)
+        self._state = np.zeros(len(self._fir) - 1, dtype=np.float64)
+        self._phase = 0
+
+    def process(self, pcm: np.ndarray) -> np.ndarray:
+        """! @brief Convert one contiguous mono audio block.
+        @param self Instance.
+        @param pcm Input audio at 48 kHz.
+        @return Normalized mono audio at 16 kHz.
+        """
+        if pcm.ndim != 1:
+            raise ValueError("Expected mono PCM")
+        if not len(pcm):
+            return np.empty(0, dtype=np.float32)
+        filtered, self._state = signal.lfilter(self._fir, [1.0], pcm, zi=self._state)
+        result = filtered[self._phase :: 3].astype(np.float32)
+        self._phase = (self._phase - len(filtered)) % 3
+        result = np.nan_to_num(result, nan=0.0, posinf=1.0, neginf=-1.0)
+        np.clip(result, -1.0, 1.0, out=result)
+        return np.asarray(result, dtype=np.float32)
+
+
 class AuxiliaryNoaaIqBridge:
     """!
     @brief Stream 2.4 MSPS U8 IQ into a lease-guarded NOAA PCM session.
@@ -26,9 +55,7 @@ class AuxiliaryNoaaIqBridge:
         """
         self.session = session
         self.demodulator = demodulator or NbfmMonoDemodulator()
-        self._fir = signal.firwin(97, 7_200, fs=48_000)
-        self._state = np.zeros(len(self._fir) - 1, dtype=np.float64)
-        self._phase = 0
+        self._resampler = NoaaPcmResampler()
         self.iq_blocks = 0
         self.pcm_samples = 0
         self.pcm_peak = 0.0
@@ -47,15 +74,8 @@ class AuxiliaryNoaaIqBridge:
         pcm48 = self.demodulator.process(iq_block)
         if not len(pcm48):
             return 0
-        filtered, self._state = signal.lfilter(self._fir, [1.0], pcm48, zi=self._state)
-        pcm16 = filtered[self._phase :: 3].astype(np.float32)
-        self._phase = (self._phase - len(filtered)) % 3
+        pcm16 = self._resampler.process(pcm48)
         if len(pcm16):
-            # NFM discriminator output is not guaranteed to be normalized.
-            # Limit at the audio boundary, preserving strict PCM validation
-            # in the transcription pipeline.
-            pcm16 = np.nan_to_num(pcm16, nan=0.0, posinf=1.0, neginf=-1.0)
-            np.clip(pcm16, -1.0, 1.0, out=pcm16)
             self.pcm_peak = max(self.pcm_peak, float(np.max(np.abs(pcm16))))
             self.pcm_sum_squares += float(np.sum(pcm16.astype(np.float64) ** 2))
             self.pcm_clipped_samples += int(np.count_nonzero(np.abs(pcm16) >= 1.0))

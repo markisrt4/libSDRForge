@@ -51,6 +51,14 @@ The Python API and offline DSP tests do not require SDR hardware. Automatic
 USB reconnection, production audio output, and the experimental TUI are not
 release-ready.
 
+## OpenRoadCode Trending music
+
+OpenRoadCode's Trending screen reads charts from a separate MusicForge Airplay
+HTTP service. See the
+[MusicForge Airplay self-hosting guide](https://github.com/markisrt4/OpenRoadCode/blob/6e98b3c6/docs/musicforge_airplay.md)
+for the server API, Raspberry Pi setup, and direct HTTPS or private SSH tunnel
+options. SDRForge provides live radio reception independently of that service.
+
 ## Features
 
 - **Public receiver API:** `RadioSession.fm(104.3)` accepts familiar MHz values.
@@ -391,6 +399,27 @@ acquisition rather than changing WAV sample-rate headers.
 The `examples/rtl_fm_tui.py` curses prototype is **experimental**.
 USB-launched processes may lack interactive terminal input, so the TUI
 is not part of the supported v0.1.0 workflow.
+
+## Live NOAA Weather Radio forecasts
+
+On Linux, configure a compatible native Vosk library and an extracted offline
+speech model before starting the live transport server:
+
+```bash
+python -m sdrforge.live_transport_server \
+  --frequency 162.550 --mode NFM \
+  --noaa-model /path/to/model --vosk-library /path/to/libvosk.so
+```
+
+The paths are placeholders for locally installed resources. Service managers
+can instead supply `SDRFORGE_NOAA_MODEL` and `SDRFORGE_VOSK_LIBRARY`.
+Start acquisition through the existing authorized receiver control interface.
+Decoding is opt-in and disabled for simulated acquisition. It uses the same
+receiver as ordinary radio audio, not a second USB device. Tune to a local
+NOAA channel in NFM mode to receive forecasts. Completed forecasts are
+published through the existing REST history and ZMQ telemetry interfaces.
+History is process-local; reception and transcription quality depend on the
+signal and model. Receiver changes invalidate incomplete decoder sessions.
 
 ## Architecture and development
 

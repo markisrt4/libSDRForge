@@ -32,6 +32,24 @@ run_checks() {
     echo "=== Python environment ==="
     command -v python
     python -c 'from pathlib import Path; import sdrforge; p = Path(sdrforge.__file__).resolve(); print(p); assert p.is_relative_to(Path("src").resolve()), "Not importing checkout"' || return 1
+    # Prefer the validated shared engine; retain compatibility for existing CI.
+    if python -c 'from importlib.metadata import version; assert version("forge-ci") == "0.3.0"' 2>/dev/null; then
+        case "$mode" in
+            --lint) forge-ci check -- "$@"; return $? ;;
+            --format) forge-ci fix -- "$@"; return $? ;;
+            --test) forge-ci test -- -q "$@"; return $? ;;
+            --types) forge-ci types; return $? ;;
+            --docstrings) forge-ci docs; return $? ;;
+            --build) forge-ci build; return $? ;;
+            --docs) mkdir -p build/doxygen && forge-ci docs-build; return $? ;;
+            --all)
+                forge-ci check -- "$@" || rc=1
+                forge-ci types || rc=1
+                forge-ci docs || rc=1
+                return "$rc"
+                ;;
+        esac
+    fi
     local pytest_args=("$@")
     if [ "$#" -eq 0 ]; then set -- .; fi
     if [ "$mode" = --all ] || [ "$mode" = --lint ]; then

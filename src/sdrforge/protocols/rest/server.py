@@ -10,8 +10,10 @@ from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from sdrforge.controllers.receiver_manager import ReceiverManager
 from sdrforge.interfaces.receiver_control_if import ReceiverControlIf
 from sdrforge.protocols.rest.radio_api import RadioApi
+from sdrforge.weather.forecast_history import NoaaForecastHistory
 
 
 class RestControlServer(ThreadingHTTPServer):
@@ -29,8 +31,10 @@ class RestControlServer(ThreadingHTTPServer):
         port: int = 5570,
         shutdown_callback: Callable[[], None] | None = None,
         capture_control: Any | None = None,
+        noaa_history: NoaaForecastHistory | None = None,
         source_type: str | None = None,
         radio_api: RadioApi | None = None,
+        noaa_status: Callable[[], dict[str, object]] | None = None,
     ) -> None:
         """!
         @brief Initialize the instance.
@@ -41,12 +45,18 @@ class RestControlServer(ThreadingHTTPServer):
         @param port The ``port`` value.
         @param shutdown_callback The ``shutdown_callback`` value.
         @param capture_control Optional IQ capture service.
+        @param noaa_history Optional shared NOAA forecast history.
+
         @param source_type Actual IQ source selected at server startup.
         @param radio_api Optional radio catalog and preset request dispatcher.
+        @param noaa_status Optional live NOAA reception diagnostics provider.
         """
         self.receiver = receiver
         self.shutdown_callback = shutdown_callback
         self.capture_control = capture_control
+        self.noaa_history = noaa_history
+        self.noaa_status = noaa_status
+
         self.source_type = source_type
         self.radio_api = radio_api
         super().__init__((host, port), RestControlHandler)
@@ -109,6 +119,12 @@ class RestControlHandler(BaseHTTPRequestHandler):
         try:
             if self.path == "/v1/health":
                 self._respond(200, {"status": "ok"})
+            elif self.path in {
+                "/v1/weather/noaa/latest",
+                "/v1/weather/noaa/history",
+                "/v1/weather/noaa/status",
+            }:
+                self._respond_noaa()
             elif self.path == "/v1/rf/config":
                 self._respond(200, receiver.get_rf_configuration())
             elif self.path == "/v1/capture/iq":
@@ -124,10 +140,17 @@ class RestControlHandler(BaseHTTPRequestHandler):
             elif self.path == "/v1/receiver":
                 mode, bandwidth = receiver.get_mode()
                 rds_status = getattr(receiver, "get_rds_status", None)
+                release_getter = getattr(receiver, "get_release_status", None)
+                release_status = (
+                    release_getter()
+                    if callable(release_getter)
+                    else {"hardware_released": None, "release_error": None}
+                )
                 self._respond(
                     200,
                     {
                         "frequency_hz": receiver.get_frequency(),
+                        **release_status,
                         "source_type": self.server.source_type,
                         "running": getattr(receiver, "running", False),
                         "starting": getattr(receiver, "starting", False),
@@ -152,6 +175,20 @@ class RestControlHandler(BaseHTTPRequestHandler):
         except (OSError, RuntimeError, ValueError) as exc:
             self._respond(503, {"error": str(exc)})
 
+    def _respond_noaa(self) -> None:
+        history = self.server.noaa_history
+        if history is None:
+            self._respond(404, {"error": "noaa_not_supported"})
+        elif self.path.endswith("/history"):
+            self._respond(200, {"schema_version": 1, "records": history.history()})
+        elif self.path.endswith("/status"):
+            status = history.status()
+            if self.server.noaa_status is not None:
+                status["reception"] = self.server.noaa_status()
+            self._respond(200, status)
+        else:
+            self._respond(200, {"schema_version": 1, "payload": history.latest()})
+
     def _radio_mutation(self, method: str) -> None:
         api = self.server.radio_api
         if api is None:
@@ -163,6 +200,9 @@ class RestControlHandler(BaseHTTPRequestHandler):
             self._respond(status, payload)
         except (ValueError, TypeError) as exc:
             self._respond(400, {"error": str(exc)})
+        except PermissionError:
+            self._respond(403, {"error": "acquisition_not_authorized"})
+            return
         except (OSError, RuntimeError) as exc:
             self._respond(503, {"error": str(exc)})
 
@@ -185,6 +225,20 @@ class RestControlHandler(BaseHTTPRequestHandler):
             self._radio_mutation("DELETE")
         else:
             self._respond(404, {"error": "not_found"})
+
+    def _authorize_receiver(self) -> str | None:
+        token = self.headers.get("X-SDRForge-Acquisition-Token")
+        authorize = getattr(self.server.receiver, "authorize_acquisition", None)
+        if callable(authorize):
+            authorize(token)
+        return token
+
+    def _receiver_mutation(self, method: Callable[..., None], *args: object) -> None:
+        token = self._authorize_receiver()
+        if isinstance(self.server.receiver, ReceiverManager):
+            method(*args, token=token)
+        else:
+            method(*args)
 
     def do_POST(self) -> None:
         """!
@@ -224,6 +278,8 @@ class RestControlHandler(BaseHTTPRequestHandler):
                 self._respond(202, result)
             except (TypeError, ValueError) as exc:
                 self._respond(400, {"error": str(exc)})
+            except PermissionError:
+                self._respond(403, {"error": "acquisition_not_authorized"})
             except (OSError, RuntimeError) as exc:
                 self._respond(409, {"error": str(exc)})
             return
@@ -231,6 +287,11 @@ class RestControlHandler(BaseHTTPRequestHandler):
             callback = self.server.shutdown_callback
             if callback is None:
                 self._respond(404, {"error": "shutdown_not_supported"})
+                return
+            try:
+                self._authorize_receiver()
+            except PermissionError:
+                self._respond(403, {"error": "acquisition_not_authorized"})
                 return
             self._respond(200, {"ok": True, "stopping": True})
             import threading
@@ -253,19 +314,21 @@ class RestControlHandler(BaseHTTPRequestHandler):
             return
         try:
             if self.path == "/v1/rf/config":
-                receiver.set_rf_configuration(self._read_json())
+                self._receiver_mutation(
+                    receiver.set_rf_configuration, self._read_json()
+                )
             elif self.path == "/v1/receiver/pan":
                 pan = getattr(receiver, "pan_acquisition", None)
                 if not callable(pan):
                     raise RuntimeError("acquisition pan is not supported")
-                pan(int(self._read_json()["center_hz"]))
+                self._receiver_mutation(pan, int(self._read_json()["center_hz"]))
                 self._respond(202, {"ok": True})
                 return
             elif self.path == "/v1/receiver/recenter":
                 recenter = getattr(receiver, "recenter", None)
                 if not callable(recenter):
                     raise RuntimeError("acquisition recenter is not supported")
-                recenter()
+                self._receiver_mutation(recenter)
                 self._respond(202, {"ok": True})
                 return
             elif self.path == "/v1/receiver/frequency":
@@ -273,7 +336,7 @@ class RestControlHandler(BaseHTTPRequestHandler):
                 hz = body.get("frequency_hz")
                 if type(hz) is not int or hz <= 0:
                     raise ValueError("frequency_hz must be a positive integer")
-                receiver.set_frequency(hz)
+                self._receiver_mutation(receiver.set_frequency, hz)
             elif self.path == "/v1/receiver/mode":
                 body = self._read_json()
                 mode = body.get("mode")
@@ -287,19 +350,33 @@ class RestControlHandler(BaseHTTPRequestHandler):
                     raise ValueError("unsupported mode")
                 if type(bandwidth) is not int or bandwidth < 0:
                     raise ValueError("bandwidth_hz must be a nonnegative integer")
-                receiver.set_mode(mode.upper(), bandwidth)
+                self._receiver_mutation(receiver.set_mode, mode.upper(), bandwidth)
             elif self.path in ("/v1/audio/mute", "/v1/audio/unmute"):
                 receiver.set_muted(self.path.endswith("/mute"))
             elif self.path == "/v1/receiver/start":
                 if hasattr(receiver, "start_async"):
-                    receiver.start_async()
+                    token = self._authorize_receiver()
+                    if token is None:
+                        receiver.start_async()
+                    else:
+                        receiver.start_async(token=token)
                     self._respond(202, {"ok": True, "starting": True})
                     return
-                receiver.start()
+                self._receiver_mutation(receiver.start)
             else:
-                receiver.stop()
+                self._receiver_mutation(receiver.stop)
+                if isinstance(receiver, ReceiverManager):
+                    status = receiver.get_release_status()
+                    if status["hardware_released"] is False:
+                        if status.get("release_error"):
+                            raise RuntimeError(str(status["release_error"]))
+                        self._respond(202, {"ok": True, "stopping": True})
+                        return
         except (TypeError, ValueError) as exc:
             self._respond(400, {"error": str(exc)})
+            return
+        except PermissionError:
+            self._respond(403, {"error": "acquisition_not_authorized"})
             return
         except (OSError, RuntimeError) as exc:
             self._respond(503, {"error": str(exc)})

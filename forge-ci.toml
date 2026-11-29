@@ -1,0 +1,21 @@
+schema_version = 1
+language = "python"
+doxygen_root = "src/sdrforge"
+
+[environment]
+termux_no_deps = true
+
+[documentation]
+doxygen_generate = true
+doxygen_version = "1.15.0"
+doxygen_config = "Doxyfile"
+
+[testing]
+faulthandler_timeout = 30
+timeout = 300
+verbose = true
+
+[diagnostics]
+persist_logs = true
+clipboard_on_failure = true
+retention_days = 30

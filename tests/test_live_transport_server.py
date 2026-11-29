@@ -9,6 +9,7 @@ import numpy as np
 import pytest
 
 from sdrforge import live_transport_server as module
+from sdrforge.controllers.receiver_manager import ReceiverManager
 
 
 def test_live_control_mode_validation() -> None:
@@ -37,11 +38,13 @@ def test_live_control_start_stop_with_fake_session(
 ) -> None:
     entered = Event()
     released = Event()
+    published = Event()
 
     class FakeSession:
         def __init__(self, **kwargs: object) -> None:
             self.receiver = type("Receiver", (), {"rds_status": None})()
             self._demodulation = "WFM"
+            self._discontinuities = 0
             self.channel_bandwidth_hz = 200_000
             self.frequency_hz = kwargs["frequency_hz"]
             self.stopped = False
@@ -67,16 +70,20 @@ def test_live_control_start_stop_with_fake_session(
 
         def submit_receiver(self, receiver: object, **kwargs: object) -> bool:
             self.snapshots.append(kwargs)
+            published.set()
             return True
 
     monkeypatch.setattr(module, "RadioSession", FakeSession)
     stream = FakeStream()
-    control = module.LiveRadioControl(stream)
+    control = module.LiveRadioControl(stream, simulate=True)
     control.set_muted(True)
     control.start()
     assert entered.is_set()
     released.set()
-    control.stop()
+    try:
+        assert published.wait(timeout=2)
+    finally:
+        control.stop()
     assert control._thread is None
     assert control._error is None
     assert stream.snapshots
@@ -139,6 +146,7 @@ def test_radio_cleanup_does_not_close_audio_with_blocked_writer() -> None:
         def __init__(self, **kwargs: object) -> None:
             self.receiver = type("Receiver", (), {"rds_status": None})()
             self._demodulation = "WFM"
+            self._discontinuities = 0
             self.channel_bandwidth_hz = 200_000
             self.frequency_hz = kwargs["frequency_hz"]
 
@@ -162,7 +170,7 @@ def test_radio_cleanup_does_not_close_audio_with_blocked_writer() -> None:
     original = module.RadioSession
     module.RadioSession = FakeSession
     try:
-        control = module.LiveRadioControl(stream=Mock())
+        control = module.LiveRadioControl(stream=Mock(), simulate=True)
         control.audio.close = Mock()
         control.start()
         assert entered.wait(timeout=2)
@@ -171,3 +179,16 @@ def test_radio_cleanup_does_not_close_audio_with_blocked_writer() -> None:
         control.audio.close.assert_called_once()
     finally:
         module.RadioSession = original
+
+
+def test_managed_automated_capture_cannot_start_the_receiver(monkeypatch) -> None:
+    from unittest.mock import Mock
+
+    control = module.LiveRadioControl(stream=Mock(), simulate=True)
+    start = Mock()
+    monkeypatch.setattr(control, "start", start)
+    control._capture_manager = ReceiverManager(control, acquisition_token="test-token")
+
+    with pytest.raises(PermissionError, match="authorization"):
+        control.start_automated_iq_capture(5, "managed-test.iq")
+    start.assert_not_called()

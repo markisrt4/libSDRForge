@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import argparse
 import ast
+import difflib
+import io
+import json
 import re
+import tokenize
 from pathlib import Path
 
 SOURCE_ROOT = Path("src/sdrforge")
@@ -37,9 +42,14 @@ def _is_interface(node: ast.ClassDef) -> bool:
     )
 
 
-def _public_symbols(path: Path) -> list[tuple[int, str, ast.AST]]:
+def _public_symbols(
+    path: Path, source: str | None = None
+) -> list[tuple[int, str, ast.AST]]:
     """Return public symbols plus private interface declarations in *path*."""
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    tree = ast.parse(
+        path.read_text(encoding="utf-8") if source is None else source,
+        filename=str(path),
+    )
     symbols: list[tuple[int, str, ast.AST]] = [(1, "module", tree)]
 
     def visit(
@@ -89,11 +99,13 @@ def _returns_value(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
     )
 
 
-def documentation_errors(root: Path = SOURCE_ROOT) -> list[str]:
+def documentation_errors(
+    root: Path = SOURCE_ROOT, *, proposed: dict[Path, str] | None = None
+) -> list[str]:
     """Return source locations for incomplete Doxygen documentation."""
     errors: list[str] = []
     for path in sorted(root.rglob("*.py")):
-        for line, name, node in _public_symbols(path):
+        for line, name, node in _public_symbols(path, (proposed or {}).get(path)):
             docstring = ast.get_docstring(node, clean=False)
             location = f"{path}:{line}: {name}"
             if docstring is None:
@@ -115,9 +127,238 @@ def documentation_errors(root: Path = SOURCE_ROOT) -> list[str]:
     return errors
 
 
+def _without_docstrings(source: str) -> str:
+    """Return an AST fingerprint excluding leading documentation strings."""
+    tree = ast.parse(source)
+    for node in ast.walk(tree):
+        if (
+            isinstance(
+                node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+            )
+            and ast.get_docstring(node) is not None
+        ):
+            del node.body[0]
+    return ast.dump(tree, include_attributes=False)
+
+
+def _complete_function(
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    content: str,
+    vocabulary: dict[str, str],
+) -> str:
+    """Add descriptions supported by explicit vocabulary or existing prose."""
+    for parameter in _parameters(node):
+        pattern = rf"@param(?:\[[^]]+\])?\s+{re.escape(parameter)}\b"
+        description = vocabulary.get(parameter)
+        if parameter == "self":
+            description = "Instance of this class."
+        elif parameter == "cls":
+            description = "Class receiving the call."
+        if description and re.search(pattern, content) is None:
+            content += f"\n@param {parameter} {description}"
+    if _returns_value(node) and "@return" not in content:
+        if description := vocabulary.get("@return"):
+            return content + f"\n@return {description}"
+        match = re.search(
+            r"@brief\s+(?:Returns?\s+|[^\n@]+?\band return\s+)([^\n@]+)",
+            content,
+        )
+        if match:
+            description = match.group(1).strip()
+            if description:
+                content += f"\n@return {description[0].upper()}{description[1:]}"
+    return content
+
+
+def documentation_fixes(
+    path: Path, vocabulary: dict[str, str] | None = None, *, root: Path = SOURCE_ROOT
+) -> str:
+    """Return conservative structural corrections without writing the file."""
+    source = path.read_bytes().decode("utf-8")
+    original = source
+    lines = source.splitlines(keepends=True)
+    offsets = [0]
+    for line in lines:
+        offsets.append(offsets[-1] + len(line))
+
+    def offset(line: int, column: int) -> int:
+        prefix = lines[line - 1].encode("utf-8")[:column].decode("utf-8")
+        return offsets[line - 1] + len(prefix)
+
+    vocabulary = vocabulary or {}
+    edits: list[tuple[int, int, str]] = []
+    relative = path.resolve().relative_to(root.resolve()).as_posix()
+    for _, name, node in _public_symbols(path, source):
+        scope = f"{relative}::{name}::"
+        scoped = {
+            key[len(scope) :]: value
+            for key, value in vocabulary.items()
+            if key.startswith(scope)
+        }
+        if not isinstance(
+            node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+        ):
+            continue
+        doc = ast.get_docstring(node)
+        if doc is None and isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name != "__init__" or not node.body:
+                continue
+            if not all(
+                parameter == "self" or parameter in scoped
+                for parameter in _parameters(node)
+            ):
+                continue
+            statement = node.body[0]
+            indent = " " * statement.col_offset
+            if statement.lineno <= node.lineno or not lines[
+                statement.lineno - 1
+            ].startswith(indent):
+                continue
+            if lines[statement.lineno - 1][: statement.col_offset] != indent:
+                continue
+            content = _complete_function(
+                node, "! @brief Initialize the instance.", scoped
+            )
+            newline = "\r\n" if "\r\n" in source else "\n"
+            replacement = '"""' + content.replace("\n", newline + indent)
+            replacement += newline + indent + '"""' + newline + indent
+            start = offset(statement.lineno, statement.col_offset)
+            edits.append((start, start, replacement))
+            continue
+        if not doc or not doc.strip("! \n\t"):
+            continue
+        statement = node.body[0]
+        if not isinstance(statement, ast.Expr):
+            continue
+        start = offset(statement.lineno, statement.col_offset)
+        end = offset(
+            statement.end_lineno or statement.lineno, statement.end_col_offset or 0
+        )
+        literal = source[start:end]
+        # Avoid rewriting escaped, concatenated or nonstandard literals.
+        if not literal.startswith('"""') or not literal.endswith('"""'):
+            continue
+        if "\\" in literal or '"""' in literal[3:-3]:
+            continue
+        tokens = list(tokenize.generate_tokens(io.StringIO(literal).readline))
+        if sum(token.type == tokenize.STRING for token in tokens) != 1:
+            continue
+        content = doc.lstrip()
+        if not content.startswith("!"):
+            content = "! " + content
+        if "@brief" not in content:
+            description = content[1:].lstrip()
+            if description and not description.startswith(("@", "\\")):
+                content = "! @brief " + description
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            content = _complete_function(node, content, scoped)
+        if content == doc:
+            continue
+        indent = " " * statement.col_offset
+        if lines[statement.lineno - 1][: statement.col_offset] != indent:
+            continue
+        newline = "\r\n" if "\r\n" in source else "\n"
+        # Preserve existing physical lines when adding tags to a multiline literal.
+        if "\n" in doc:
+            raw = literal[3:-3]
+            if not raw.startswith(doc.split("\n", 1)[0]):
+                continue
+            _head, _, tail = raw.partition(newline)
+            old_head = doc.split("\n", 1)[0]
+            new_head = content.split("\n", 1)[0]
+            if not content.startswith(new_head + doc[len(old_head) :]):
+                continue
+            added = content[len(new_head + doc[len(old_head) :]) :]
+            replacement = '"""' + new_head + newline + tail
+            if added:
+                replacement = replacement.rstrip(" \t\r\n")
+                replacement += added.replace("\n", newline + indent)
+                replacement += newline + indent
+            replacement += '"""'
+        else:
+            replacement = '"""' + content.replace("\n", newline + indent)
+            if "\n" in content:
+                replacement += newline + indent
+            replacement += '"""'
+        edits.append((start, end, replacement))
+    boundary = len(source)
+    for start, end, replacement in sorted(edits, reverse=True):
+        if not 0 <= start <= end <= boundary:
+            raise ValueError(f"Overlapping or invalid documentation edits in {path}")
+        source = source[:start] + replacement + source[end:]
+        boundary = start
+    if _without_docstrings(source) != _without_docstrings(original):
+        raise ValueError(f"Executable code changed in {path}")
+    return source
+
+
+def apply_fixes(
+    root: Path,
+    *,
+    preview: bool = False,
+    vocabulary: dict[str, str] | None = None,
+    proposed: dict[Path, str] | None = None,
+) -> int:
+    """Preview or write verified docstring-only changes."""
+    changed = 0
+    for path in sorted(root.rglob("*.py")):
+        original = path.read_bytes().decode("utf-8")
+        corrected = documentation_fixes(path, vocabulary, root=root)
+        if proposed is not None:
+            proposed[path] = corrected
+        if corrected == original:
+            continue
+        changed += 1
+        if preview:
+            print(
+                "".join(
+                    difflib.unified_diff(
+                        original.splitlines(keepends=True),
+                        corrected.splitlines(keepends=True),
+                        fromfile=str(path),
+                        tofile=str(path),
+                    )
+                ),
+                end="",
+            )
+        else:
+            if path.read_bytes() != original.encode("utf-8"):
+                raise ValueError(f"Source changed during correction: {path}")
+            path.write_bytes(corrected.encode("utf-8"))
+    return changed
+
+
 def main() -> int:
     """Print missing documentation and return a CI-friendly status code."""
-    errors = documentation_errors()
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--fix", action="store_true", help="Apply safe structural fixes")
+    mode.add_argument(
+        "--diff", action="store_true", help="Preview safe structural fixes"
+    )
+    parser.add_argument("--vocabulary", type=Path, help="JSON parameter descriptions")
+    args = parser.parse_args()
+    vocabulary: dict[str, str] = {}
+    if args.vocabulary:
+        vocabulary = json.loads(args.vocabulary.read_text(encoding="utf-8"))
+        if not isinstance(vocabulary, dict) or not all(
+            isinstance(key, str)
+            and key.count("::") == 2
+            and isinstance(value, str)
+            and value.strip()
+            and not any(char in value for char in ("\n", "\r", "\\", '"', "@"))
+            for key, value in vocabulary.items()
+        ):
+            parser.error(
+                "Vocabulary must map file::symbol::parameter (or @return) to plain descriptions"
+            )
+    proposed: dict[Path, str] = {}
+    if args.fix or args.diff:
+        changed = apply_fixes(
+            SOURCE_ROOT, preview=args.diff, vocabulary=vocabulary, proposed=proposed
+        )
+        print(f"{changed} file(s) with safe documentation corrections.")
+    errors = documentation_errors(proposed=proposed if args.diff else None)
     if not errors:
         print("All non-private Python symbols have complete Doxygen documentation.")
         return 0

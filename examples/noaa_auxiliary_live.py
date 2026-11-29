@@ -22,6 +22,7 @@ from sdrforge.weather.auxiliary_iq import AuxiliaryNoaaIqBridge
 from sdrforge.weather.auxiliary_source import AuxiliaryNoaaSourcePump
 from sdrforge.weather.auxiliary_transcriber import AuxiliaryNoaaTranscriber
 from sdrforge.weather.forecast_processor import NoaaForecastProcessor
+from sdrforge.weather.forecast_service import NoaaForecastService
 from sdrforge.weather.transcription import NoaaTranscriptionPipeline
 from sdrforge.weather.vosk_native import VoskNativeAdapter
 
@@ -117,15 +118,18 @@ def run_probe(args, usb_fd, stack, stream):
         wav.setframerate(16_000)
     pipeline = NoaaTranscriptionPipeline(recognizer, frequency_hz=args.frequency_hz)
     forecast_processor = NoaaForecastProcessor(frequency_hz=args.frequency_hz)
+    forecasts = NoaaForecastService(stream.submit if stream is not None else None)
+
+    def publish_forecast(event: dict) -> None:
+        record = forecasts.publish(event)
+        print(json.dumps(record), flush=True)
 
     def publish_transcript(event: dict) -> None:
         print(json.dumps(event), flush=True)
         for forecast_event in forecast_processor.feed(
             event["transcript"], frequency_hz=event.get("frequency_hz")
         ):
-            print(json.dumps(forecast_event), flush=True)
-            if stream is not None:
-                stream.submit("noaa.forecast", forecast_event)
+            publish_forecast(forecast_event)
 
     transcriber = AuxiliaryNoaaTranscriber(
         pipeline, publish_transcript, segment_seconds=args.segment_seconds
@@ -164,9 +168,7 @@ def run_probe(args, usb_fd, stack, stream):
         if worker_started:
             transcriber.stop()
         for forecast_event in forecast_processor.flush():
-            print(json.dumps(forecast_event), flush=True)
-            if stream is not None:
-                stream.submit("noaa.forecast", forecast_event)
+            publish_forecast(forecast_event)
         print(
             json.dumps(
                 {

@@ -37,6 +37,10 @@ from sdrforge.protocols.rigctl.server import RigctlServer
 from sdrforge.session import RadioSession
 from sdrforge.telemetry.iq_observer import IqSpectrumObserver
 from sdrforge.telemetry.stream import TelemetryStream
+from sdrforge.weather.auxiliary_iq import NoaaPcmResampler
+from sdrforge.weather.forecast_service import NoaaForecastService
+from sdrforge.weather.managed_noaa_decoder import ManagedNoaaDecoder
+from sdrforge.weather.vosk_native import VoskNativeAdapter
 
 if TYPE_CHECKING:
     from sdrforge.adapters.rtl_sdr import RtlSdrSource
@@ -226,6 +230,8 @@ class LiveRadioControl:
         rds_enabled: bool = True,
         warmup_seconds: float = 2.0,
         simulate: bool = False,
+        noaa_recognizer: VoskNativeAdapter | None = None,
+        noaa_forecasts: NoaaForecastService | None = None,
     ) -> None:
         """! @brief Initialize controller state and resources.
         @param self Instance.
@@ -235,6 +241,8 @@ class LiveRadioControl:
         @param rds_enabled Enable broadcast RDS decoding.
         @param warmup_seconds RF warmup duration in seconds.
         @param simulate Use synthetic acquisition instead of USB hardware.
+        @param noaa_recognizer Optional offline NOAA recognizer.
+        @param noaa_forecasts Shared forecast publication service.
         """
         self.frequency_hz = frequency_hz
         self.gain_db = gain_db
@@ -245,6 +253,10 @@ class LiveRadioControl:
         self.warmup_seconds = warmup_seconds
         self.stream = stream
         self.simulate = simulate
+        self._noaa_recognizer = noaa_recognizer
+        self._noaa_forecasts = noaa_forecasts
+        self._retired_noaa_decoder: ManagedNoaaDecoder | None = None
+        self.device_serial: str | None = None
         self.audio = LocalAudioSink()
         self._audio_error: str | None = None
         self._audio_stop = threading.Event()
@@ -253,6 +265,8 @@ class LiveRadioControl:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
         self._error: str | None = None
+        self._hardware_released = True
+        self._release_error: str | None = None
         self._mode = ("WFM", 200_000)
         self._tune_lock = threading.Lock()
         self._pending_frequency: int | None = None
@@ -279,7 +293,7 @@ class LiveRadioControl:
     def _make_source(self) -> RtlSdrSource:
         from sdrforge.adapters.rtl_sdr import RtlSdrSource
 
-        source = RtlSdrSource()
+        source = RtlSdrSource(device_serial=self.device_serial)
         source._rtl_agc_enabled = self.rtl_agc_enabled
         source._ppm_correction = self.ppm_correction
         return source
@@ -312,6 +326,8 @@ class LiveRadioControl:
             self.stop()
         if self._audio_thread is not None and self._audio_thread.is_alive():
             raise RuntimeError("Previous audio worker has not stopped")
+        if not self._hardware_released:
+            raise RuntimeError("Previous hardware release is unconfirmed")
         spectrum = IqSpectrumObserver(self.stream, rate_hz=10.0)
 
         def observer(block: IqBlock) -> None:
@@ -328,7 +344,18 @@ class LiveRadioControl:
             source=SimulatedIqSource() if self.simulate else self._make_source(),
         )
         session.set_demodulation(*self._mode)
-        session.start()
+        self._hardware_released = False
+        self._release_error = None
+        try:
+            session.start()
+        except Exception as exc:
+            self._hardware_released = (
+                self.simulate
+                or getattr(session.source, "hardware_released", False) is True
+            )
+            if not self._hardware_released:
+                self._release_error = str(exc)
+            raise
         self._session = session
         self.audio.reset_buffer()
         self._audio_stop = threading.Event()
@@ -343,12 +370,30 @@ class LiveRadioControl:
         )
         self._thread.start()
 
+    def _retire_noaa(self, decoder: ManagedNoaaDecoder) -> None:
+        try:
+            decoder.stop(timeout=0.0)
+        except TimeoutError:
+            self._retired_noaa_decoder = decoder
+
+    def _noaa_ready(self) -> bool:
+        if self._retired_noaa_decoder is not None:
+            try:
+                self._retired_noaa_decoder.stop(timeout=0.0)
+            except TimeoutError:
+                return False
+            self._retired_noaa_decoder = None
+        return True
+
     def _run(self) -> None:
         session = self._session
         if session is None:
             return
         next_receiver = time.monotonic()
+        decoder: ManagedNoaaDecoder | None = None
+        resampler = NoaaPcmResampler()
         try:
+            discontinuities = session._discontinuities
             while not self._stop.is_set():
                 with self._tune_lock:
                     pending = self._pending_frequency
@@ -359,6 +404,14 @@ class LiveRadioControl:
                     self._pending_pan = None
                     pending_mode = self._pending_mode
                     self._pending_mode = None
+                if decoder is not None and (
+                    pending_mode is not None
+                    or pending is not None
+                    or recenter
+                    or pan is not None
+                ):
+                    self._retire_noaa(decoder)
+                    decoder = None
                 if pending_mode is not None:
                     session.set_demodulation(*pending_mode)
                 if pending is not None:
@@ -371,14 +424,44 @@ class LiveRadioControl:
                             self.frequency_hz = session.frequency_hz
                 if pending_mode is not None or pending is not None or centered:
                     self.audio.reset_buffer()
+                    if decoder is not None:
+                        self._retire_noaa(decoder)
+                        decoder = None
                 try:
                     frame = session.read()
                 except ValueError as exc:
                     # Asynchronous IQ may contain buffered blocks from the old
                     # center frequency immediately after a hardware retune.
                     if "unexpected source center frequency" in str(exc):
+                        if decoder is not None:
+                            self._retire_noaa(decoder)
+                            decoder = None
                         continue
                     raise
+                if session._discontinuities != discontinuities:
+                    discontinuities = session._discontinuities
+                    if decoder is not None:
+                        self._retire_noaa(decoder)
+                        decoder = None
+                if (
+                    self._noaa_recognizer is not None
+                    and self._noaa_forecasts is not None
+                    and session._demodulation == "NFM"
+                    and session.frequency_hz in range(162_400_000, 162_550_001, 25_000)
+                ):
+                    if decoder is None and self._noaa_ready():
+                        resampler = NoaaPcmResampler()
+                        decoder = ManagedNoaaDecoder(
+                            self._noaa_recognizer,
+                            self._noaa_forecasts,
+                            frequency_hz=session.frequency_hz,
+                        )
+                        decoder.start()
+                    if decoder is not None:
+                        decoder.feed(resampler.process(frame.audio))
+                elif decoder is not None:
+                    self._retire_noaa(decoder)
+                    decoder = None
                 self.audio.submit_pcm(frame.audio)
                 now = time.monotonic()
                 if now >= next_receiver:
@@ -390,16 +473,28 @@ class LiveRadioControl:
                         running=True,
                     )
                     next_receiver = now + 1.0
-        except (OSError, RuntimeError, ValueError, TypeError) as exc:
+        except (OSError, RuntimeError, ValueError, TypeError, AttributeError) as exc:
             self._error = str(exc)
         finally:
             self._audio_stop.set()
             try:
                 self.capture.stop()
+                if decoder is not None:
+                    try:
+                        self._retire_noaa(decoder)
+                    except TimeoutError as exc:
+                        self._error = str(exc)
             finally:
                 try:
                     session.stop()
-                except (OSError, RuntimeError) as exc:
+                    self._hardware_released = (
+                        self.simulate
+                        or getattr(session.source, "hardware_released", False) is True
+                    )
+                    if not self._hardware_released:
+                        self._release_error = "Native receiver release is unconfirmed"
+                except Exception as exc:  # noqa: BLE001 - retain uncertain release
+                    self._release_error = str(exc)
                     self._error = str(exc)
                 finally:
                     if self._audio_thread is not None:
@@ -433,7 +528,22 @@ class LiveRadioControl:
         """! @brief Stop the active worker or capture.
         @param self Instance.
         """
-        if self._thread is None:
+        if self._thread is None or self._thread.ident is None:
+            self._audio_stop.set()
+            if self._audio_thread is not None and self._audio_thread.ident is not None:
+                self._audio_thread.join(timeout=2.0)
+            if self._audio_thread is not None and not self._audio_thread.is_alive():
+                self._audio_thread = None
+            if self._session is not None:
+                self._session.stop()
+                self._hardware_released = (
+                    self.simulate
+                    or getattr(self._session.source, "hardware_released", False) is True
+                )
+                self._session = None
+            self._thread = None
+            if not self._hardware_released:
+                raise RuntimeError("Hardware release is unconfirmed")
             return
         self.capture.stop()
         self._stop.set()
@@ -442,6 +552,18 @@ class LiveRadioControl:
             raise RuntimeError("radio worker did not stop within five seconds")
         self._thread = None
         self._session = None
+        if not self._hardware_released:
+            raise RuntimeError("Hardware release is unconfirmed")
+
+    def get_release_status(self) -> dict[str, object]:
+        """! @brief Report confirmed acquisition cleanup.
+        @param self Instance.
+        @return Hardware release state and cleanup error.
+        """
+        return {
+            "hardware_released": self._hardware_released,
+            "release_error": self._release_error,
+        }
 
     def start_iq_capture(
         self, duration_seconds: int, filename: str
@@ -478,6 +600,8 @@ class LiveRadioControl:
         """
         if self._capture_manager is None:
             raise RuntimeError("receiver manager unavailable")
+        manager = self._capture_manager
+        manager.authorize_acquisition(None)
         if type(duration_seconds) is not int or not 1 <= duration_seconds <= 120:
             raise ValueError("duration_seconds must be an integer from 1 to 120")
         if (
@@ -503,7 +627,6 @@ class LiveRadioControl:
             and self._auto_capture_thread.is_alive()
         ):
             raise RuntimeError("automated IQ capture already active")
-        manager = self._capture_manager
         owned = not manager.running and not manager.starting
         if owned:
             manager.start_async()
@@ -610,6 +733,7 @@ class LiveRadioControl:
             "gain_db": self.gain_db,
             "rtl_agc_enabled": self.rtl_agc_enabled,
             "ppm_correction": self.ppm_correction,
+            "device_serial": self.device_serial,
             # Settings are only editable while stopped; the next start applies them.
             "restart_required": False,
         }
@@ -621,7 +745,13 @@ class LiveRadioControl:
         """
         if self._thread is not None:
             raise RuntimeError("stop receiver before changing RF hardware settings")
-        allowed = {"sample_rate_hz", "gain_db", "rtl_agc_enabled", "ppm_correction"}
+        allowed = {
+            "sample_rate_hz",
+            "gain_db",
+            "rtl_agc_enabled",
+            "ppm_correction",
+            "device_serial",
+        }
         if set(changes) - allowed:
             raise ValueError("unsupported RF settings")
         rate = changes.get("sample_rate_hz", self.sample_rate_hz)
@@ -640,6 +770,12 @@ class LiveRadioControl:
             raise ValueError("rtl_agc_enabled must be boolean")
         if type(ppm) is not int or not -200 <= ppm <= 200:
             raise ValueError("ppm_correction must be an integer between -200 and 200")
+        serial = changes.get("device_serial", self.device_serial)
+        if serial is not None and (not isinstance(serial, str) or not serial.strip()):
+            raise ValueError("device_serial must be a nonempty string or null")
+        if serial is not None and (self.simulate or "TERMUX_USB_FD" in os.environ):
+            raise ValueError("serial selection requires native USB acquisition")
+        self.device_serial = serial
         self.sample_rate_hz = rate
         self.gain_db = gain
         self.rtl_agc_enabled = agc
@@ -787,6 +923,10 @@ def main() -> int:
     parser.add_argument("--gain", type=float, default=29.7)
     parser.add_argument("--warmup", type=float, default=2.0)
     parser.add_argument("--no-rds", action="store_true")
+    parser.add_argument("--noaa-model", default=os.environ.get("SDRFORGE_NOAA_MODEL"))
+    parser.add_argument(
+        "--vosk-library", default=os.environ.get("SDRFORGE_VOSK_LIBRARY")
+    )
     parser.add_argument(
         "--simulate", action="store_true", help="Use synthetic IQ; no USB needed"
     )
@@ -888,6 +1028,9 @@ def main() -> int:
             request = urllib.request.Request(
                 base_url + "/v1/server/shutdown", data=b"", method="POST"
             )
+            token = os.environ.get("SDRFORGE_ACQUISITION_TOKEN")
+            if token:
+                request.add_unredirected_header("X-SDRForge-Acquisition-Token", token)
             try:
                 with urllib.request.urlopen(request, timeout=2) as response:
                     if response.status != 200:
@@ -951,6 +1094,12 @@ def main() -> int:
             print("Inspect listeners with: sudo ss -ltnp", flush=True)
             return 1
         stack.callback(stream.stop)
+        forecasts = NoaaForecastService(stream.submit)
+        recognizer = (
+            stack.enter_context(VoskNativeAdapter(args.noaa_model, args.vosk_library))
+            if args.noaa_model and not args.simulate
+            else None
+        )
         control = LiveRadioControl(
             stream,
             frequency_hz=round(args.frequency * 1_000_000),
@@ -958,11 +1107,15 @@ def main() -> int:
             rds_enabled=not args.no_rds,
             warmup_seconds=args.warmup,
             simulate=args.simulate,
+            noaa_recognizer=recognizer,
+            noaa_forecasts=forecasts,
         )
         control.set_mode(args.mode, 0)
-        manager = ReceiverManager(control)
+        manager = ReceiverManager(
+            control, acquisition_token=os.environ.get("SDRFORGE_ACQUISITION_TOKEN")
+        )
         control._capture_manager = manager
-        stack.callback(manager.stop)
+        stack.callback(manager.close)
         catalog, factory_presets = load_radio_catalog(
             radio_root=args.radio_root,
             locale=args.radio_locale,
@@ -978,6 +1131,7 @@ def main() -> int:
             capture_control=control,
             source_type="simulated" if args.simulate else "rtl_sdr",
             radio_api=radio_api,
+            noaa_history=forecasts.history,
         )
         stack.callback(rest.server_close)
         rigctl = RigctlServer(manager, "127.0.0.1", args.rigctl_port)

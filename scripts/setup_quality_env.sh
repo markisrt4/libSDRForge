@@ -76,3 +76,8 @@ if [ "${QUALITY_SKIP_DOXYGEN:-0}" != 1 ]; then
         echo "Skipping automatic Doxygen provisioning on this platform; use CI for documentation checks."
     fi
 fi
+
+# Private release access is explicit; public CI retains its existing bootstrap.
+if [ "${QUALITY_INSTALL_FORGE_CI:-0}" = 1 ]; then
+    bash scripts/install_forge_ci.sh
+fi
