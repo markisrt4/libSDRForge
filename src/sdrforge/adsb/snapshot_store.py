@@ -44,13 +44,22 @@ class AdsbSnapshotStore:
             return self._latest
 
 
-def encode_snapshot(snapshot: AdsbSnapshot) -> str:
+def snapshot_payload(snapshot: AdsbSnapshot) -> dict[str, object]:
     """!
-    @brief Encode a full snapshot for transport outside the acquisition thread.
+    @brief Convert a full snapshot to a transport payload.
     @param snapshot Immutable receiver publication.
-    @return JSON document with aircraft and acquisition metrics.
+    @return Transport payload with aircraft and acquisition metrics.
     """
     payload = asdict(snapshot)
     payload["schema_version"] = 1
     payload["metrics"] = dict(snapshot.metrics)
-    return json.dumps(payload, allow_nan=False, separators=(",", ":"))
+    return payload
+
+
+def encode_snapshot(snapshot: AdsbSnapshot) -> str:
+    """!
+    @brief Encode a snapshot as JSON.
+    @param snapshot Immutable receiver publication.
+    @return JSON document.
+    """
+    return json.dumps(snapshot_payload(snapshot), allow_nan=False, separators=(",", ":"))
