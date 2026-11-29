@@ -32,14 +32,21 @@ run_checks() {
     echo "=== Python environment ==="
     command -v python
     python -c 'from pathlib import Path; import sdrforge; p = Path(sdrforge.__file__).resolve(); print(p); assert p.is_relative_to(Path("src").resolve()), "Not importing checkout"' || return 1
-    # Delegate only equivalent, argument-free gates during the migration.
-    # Keep the legacy path available for environments without the pinned wheel.
-    if [ "$#" -eq 0 ] && python -c 'from importlib.metadata import version; assert version("forge-ci") == "0.1.0"' 2>/dev/null; then
+    # Prefer the validated shared engine; retain compatibility for existing CI.
+    if python -c 'from importlib.metadata import version; assert version("forge-ci") == "0.2.0"' 2>/dev/null; then
         case "$mode" in
-            --lint) forge-ci check; return $? ;;
+            --lint) forge-ci check -- "$@"; return $? ;;
+            --format) forge-ci fix -- "$@"; return $? ;;
+            --test) forge-ci test -- -q "$@"; return $? ;;
             --types) forge-ci types; return $? ;;
             --docstrings) forge-ci docs; return $? ;;
             --build) forge-ci build; return $? ;;
+            --all)
+                forge-ci check -- "$@" || rc=1
+                forge-ci types || rc=1
+                forge-ci docs || rc=1
+                return "$rc"
+                ;;
         esac
     fi
     local pytest_args=("$@")
