@@ -58,6 +58,7 @@ class LiveAdsbReceiver:
         self.hardware_released = False
         self.acquisition = AdsbIqAcquisition(self._rate)
         self._publisher = AdsbSnapshotPublisher(uuid4().hex)
+        self._last_iq_time = 0.0
         self._next_snapshot = 0.0
         try:
             self._source.open()
