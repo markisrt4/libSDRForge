@@ -3,6 +3,8 @@
 
 """Hardware-independent raw ADS-B acquisition regression tests."""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -53,3 +55,24 @@ def test_invalid_configuration_resets_overlap() -> None:
         acquisition.feed(_block(b"", 100_000_000))
     acquisition.feed(_block(raw[200:]))
     assert acquisition.session.statistics(1.0).frames_seen == 0
+
+
+@pytest.mark.parametrize("sequence", [2, 3])
+def test_sequence_continuity(sequence: int) -> None:
+    acquisition = AdsbIqAcquisition()
+    raw = _iq(_FRAME)
+    acquisition.feed(replace(_block(raw[:200]), sequence=1))
+    acquisition.feed(replace(_block(raw[200:]), sequence=sequence))
+    stats = acquisition.session.statistics(1.0)
+    assert stats.frames_valid == (1 if sequence == 2 else 0)
+    assert acquisition.metrics()["discontinuities"] == (0 if sequence == 2 else 1)
+    assert acquisition.metrics()["samples_processed"] == 240
+
+
+def test_metrics_crc_failure() -> None:
+    acquisition = AdsbIqAcquisition()
+    acquisition.feed(_block(_iq(_FRAME)))
+    corrupt = _FRAME[:-1] + bytes([_FRAME[-1] ^ 1])
+    acquisition.feed(_block(_iq(corrupt)))
+    assert acquisition.metrics()["crc_success_rate"] == 0.5
+    assert acquisition.metrics()["signal_seconds"] == pytest.approx(0.00024)
