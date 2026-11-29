@@ -1,7 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Mark G. Russell
 # SPDX-License-Identifier: MIT
 
-"""Convert raw SDR IQ blocks into tracked ADS-B frames."""
+"""!
+@brief Convert raw SDR IQ blocks into tracked ADS-B frames.
+"""
 
 import time
 from collections.abc import Callable
