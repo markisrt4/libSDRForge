@@ -52,3 +52,45 @@ def test_live_noaa_activation(
         assert decoder.feed.call_args.args[0].shape == (160,)
         decoder.stop.assert_called_once()
     session.stop.assert_called_once()
+
+
+@pytest.mark.parametrize("change", ["retune", "discontinuity"])
+def test_live_noaa_session_replaced_on_stream_change(change: str) -> None:
+    control = LiveRadioControl(
+        Mock(), simulate=True, noaa_recognizer=Mock(), noaa_forecasts=Mock()
+    )
+    session = Mock()
+    session._demodulation = "NFM"
+    session.frequency_hz = 162_550_000
+    session._discontinuities = 0
+    control._session = session
+    first = Mock()
+    second = Mock()
+    calls = 0
+
+    def read() -> Mock:
+        nonlocal calls
+        calls += 1
+        if calls == 1 and change == "retune":
+            control._pending_frequency = 162_400_000
+        if calls == 2:
+            if change == "discontinuity":
+                session._discontinuities += 1
+            control._stop.set()
+        return Mock(audio=np.zeros(480, dtype=np.float32))
+
+    session.read.side_effect = read
+    with (
+        patch(
+            "sdrforge.live_transport_server.ManagedNoaaDecoder",
+            side_effect=[first, second],
+        ) as factory,
+        patch.object(control, "audio"),
+    ):
+        control._run()
+    assert factory.call_count == 2
+    for decoder in (first, second):
+        decoder.start.assert_called_once()
+        decoder.feed.assert_called_once()
+        decoder.stop.assert_called_once()
+    session.stop.assert_called_once()
