@@ -110,27 +110,10 @@ def run_iq_replay(
                 on_aircraft=report if verbose else None,
             )
             sample_count += len(raw) // 2
-    processing_seconds = acquisition.processing_seconds
     stats = acquisition.session.statistics(sample_count / sample_rate)
     result = dict(stats.__dict__)
-    result.update(
-        samples_processed=sample_count,
-        sample_rate=sample_rate,
-        elapsed_seconds=round(time.monotonic() - start, 3),
-        processing_seconds=processing_seconds,
-        signal_seconds=sample_count / sample_rate,
-        samples_per_second=sample_count / processing_seconds
-        if processing_seconds
-        else 0.0,
-        utilization=processing_seconds * sample_rate / sample_count
-        if sample_count
-        else 0.0,
-        crc_success_rate=(
-            (stats.frames_seen - stats.crc_failures) / stats.frames_seen
-            if stats.frames_seen
-            else 0.0
-        ),
-    )
+    result.update(acquisition.metrics())
+    result["elapsed_seconds"] = round(time.monotonic() - start, 3)
     emit(json.dumps(result, sort_keys=True))
     return stats
 
