@@ -37,12 +37,12 @@ class ManagedAdsbReceiver:
         try:
             while not self._stop.is_set():
                 self.receiver.read_once()
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - isolate acquisition worker failures
             self.worker_error = str(exc)
         finally:
             try:
                 self.receiver.close()
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - report cleanup failures
                 self.worker_error = str(exc)
 
     def stop(self) -> None:
