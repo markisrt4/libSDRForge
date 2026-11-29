@@ -151,7 +151,10 @@ def _complete_function(
         if description and re.search(pattern, content) is None:
             content += f"\n@param {parameter} {description}"
     if _returns_value(node) and "@return" not in content:
-        match = re.search(r"@brief\s+Returns?\s+([^\n@]+)", content)
+        match = re.search(
+            r"@brief\s+(?:Returns?\s+|[^\n@]+?\band return\s+)([^\n@]+)",
+            content,
+        )
         if match:
             description = match.group(1).strip()
             if description:
@@ -175,7 +178,7 @@ def documentation_fixes(
 
     vocabulary = vocabulary or {}
     edits: list[tuple[int, int, str]] = []
-    for _, _, node in _public_symbols(path):
+    for _, _, node in _public_symbols(path, source):
         if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         doc = ast.get_docstring(node)
@@ -277,7 +280,7 @@ def main() -> int:
         vocabulary = json.loads(args.vocabulary.read_text(encoding="utf-8"))
         if not isinstance(vocabulary, dict) or not all(
             isinstance(key, str) and isinstance(value, str) and value.strip()
-            and not any(char in value for char in ('\\n', '\\r', '\\\\', '"', '@'))
+            and not any(char in value for char in ('\n', '\r', '\\', '"', '@'))
             for key, value in vocabulary.items()
         ):
             parser.error("Vocabulary must map names to plain single-line descriptions")
