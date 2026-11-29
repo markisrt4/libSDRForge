@@ -94,3 +94,43 @@ def test_live_noaa_session_replaced_on_stream_change(change: str) -> None:
         decoder.feed.assert_called_once()
         decoder.stop.assert_called_once()
     session.stop.assert_called_once()
+
+
+def test_retired_decoder_does_not_block_receiver() -> None:
+    control = LiveRadioControl(Mock(), simulate=True)
+    decoder = Mock()
+    decoder.stop.side_effect = [TimeoutError("busy"), TimeoutError("busy"), None]
+    control._retire_noaa(decoder)
+    assert not control._noaa_ready()
+    assert control._noaa_ready()
+    assert control._noaa_ready()
+    assert decoder.stop.call_count == 3
+    decoder.stop.assert_called_with(timeout=0.0)
+
+
+def test_live_receiver_releases_hardware_with_busy_decoder() -> None:
+    control = LiveRadioControl(
+        Mock(), simulate=True, noaa_recognizer=Mock(), noaa_forecasts=Mock()
+    )
+    session = Mock()
+    session._demodulation = "NFM"
+    session.frequency_hz = 162_550_000
+    session._discontinuities = 0
+    control._session = session
+
+    def read() -> Mock:
+        control._stop.set()
+        return Mock(audio=np.zeros(480, dtype=np.float32))
+
+    session.read.side_effect = read
+    with (
+        patch("sdrforge.live_transport_server.ManagedNoaaDecoder") as factory,
+        patch.object(control, "audio"),
+    ):
+        decoder = factory.return_value
+        decoder.stop.side_effect = TimeoutError("busy")
+        control._run()
+    session.stop.assert_called_once()
+    assert control._hardware_released
+    assert control._retired_noaa_decoder is decoder
+    decoder.stop.assert_called_once_with(timeout=0.0)
