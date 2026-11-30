@@ -15,7 +15,7 @@ fi
 unset PYTHONPATH PYTHONHOME
 export PYTHONNOUSERSITE=1
 source .venv-quality/bin/activate
-if ! python -I -c 'from importlib.metadata import version; assert version("forge-ci") == "0.6.2"' 2>/dev/null; then
+if ! python -I -c 'from importlib.metadata import version; assert version("forge-ci") == "0.7.0"' 2>/dev/null; then
     bash scripts/install_forge_ci.sh || exit 1
 fi
 python -c 'from pathlib import Path; import sdrforge; p = Path(sdrforge.__file__).resolve(); print(p); assert p.is_relative_to(Path("src").resolve()), "Not importing checkout"' || exit 1
