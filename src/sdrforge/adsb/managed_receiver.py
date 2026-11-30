@@ -83,8 +83,7 @@ class ManagedAdsbReceiver:
         @return Release status and error.
         """
         return {
-            "hardware_released": not self.worker_alive
-            and self.receiver.hardware_released,
+            "hardware_released": not self.worker_alive and self.receiver.hardware_released,
             "release_error": self.worker_error,
         }
 

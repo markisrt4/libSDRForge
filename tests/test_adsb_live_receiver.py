@@ -16,9 +16,7 @@ def _source() -> Mock:
     source = Mock(spec=SdrSourceIf)
     source.hardware_released = True
     source.is_connected.return_value = False
-    source.read_iq.return_value = IqBlock(
-        bytes([128, 128]) * 240, 1_090_000_000, 2_000_000, 0
-    )
+    source.read_iq.return_value = IqBlock(bytes([128, 128]) * 240, 1_090_000_000, 2_000_000, 0)
     return source
 
 

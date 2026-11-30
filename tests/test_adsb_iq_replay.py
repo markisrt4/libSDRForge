@@ -27,9 +27,7 @@ def test_iq_replay_to_aircraft(tmp_path, rate, chunk):
     assert metrics["samples_processed"] == len(iq)
     assert metrics["signal_seconds"] == pytest.approx(len(iq) / rate)
     assert metrics["processing_seconds"] > 0
-    assert metrics["samples_per_second"] == pytest.approx(
-        len(iq) / metrics["processing_seconds"]
-    )
+    assert metrics["samples_per_second"] == pytest.approx(len(iq) / metrics["processing_seconds"])
     assert metrics["utilization"] == pytest.approx(
         metrics["processing_seconds"] / metrics["signal_seconds"]
     )

@@ -83,11 +83,7 @@ def run_iq_replay(
     """
     if chunk_samples < 1:
         raise ValueError("chunk_samples must be >= 1")
-    if (
-        not np.isfinite(sample_rate)
-        or not float(sample_rate).is_integer()
-        or sample_rate < 2e6
-    ):
+    if not np.isfinite(sample_rate) or not float(sample_rate).is_integer() or sample_rate < 2e6:
         raise ValueError("sample_rate must be an integer >= 2e6")
     rate = int(sample_rate)
     acquisition = AdsbIqAcquisition(rate)

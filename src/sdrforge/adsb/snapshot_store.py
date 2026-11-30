@@ -64,6 +64,4 @@ def encode_snapshot(snapshot: AdsbSnapshot) -> str:
     @param snapshot Immutable receiver publication.
     @return JSON document.
     """
-    return json.dumps(
-        snapshot_payload(snapshot), allow_nan=False, separators=(",", ":")
-    )
+    return json.dumps(snapshot_payload(snapshot), allow_nan=False, separators=(",", ":"))
