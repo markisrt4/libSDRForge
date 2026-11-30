@@ -20,7 +20,7 @@ import urllib.request
 from contextlib import ExitStack
 from dataclasses import asdict
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 
 from sdrforge.adapters.json_preset_store import JsonPresetStore
 from sdrforge.adapters.local_audio_sink import LocalAudioSink
