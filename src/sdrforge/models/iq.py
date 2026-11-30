@@ -44,3 +44,4 @@ class IqBlock:
     sample_rate_hz: int
     timestamp_ns: int
     sample_format: IqSampleFormat = IqSampleFormat.U8_INTERLEAVED
+    sequence: int | None = None

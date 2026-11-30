@@ -494,6 +494,7 @@ class RtlSdrSource(SdrSourceIf):
         payload = ctypes.string_at(buffer, length)
         block = IqBlock(
             samples=payload,
+            sequence=self._received_blocks,
             center_frequency_hz=self._center_frequency_hz,
             sample_rate_hz=self._sample_rate_hz,
             timestamp_ns=time.monotonic_ns(),

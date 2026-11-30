@@ -28,6 +28,8 @@ from sdrforge.adapters.local_audio_sink import LocalAudioSink
 from sdrforge.adapters.preset_paths import default_preset_path
 from sdrforge.adapters.regional_radio_catalog import load_radio_catalog
 from sdrforge.adapters.simulated_iq import SimulatedIqSource
+from sdrforge.adsb.live_receiver import LiveAdsbReceiver
+from sdrforge.adsb.managed_receiver import ManagedAdsbReceiver
 from sdrforge.controllers.radio_catalog import PresetService
 from sdrforge.controllers.receiver_manager import ReceiverManager
 from sdrforge.models.iq import IqBlock
@@ -886,10 +888,12 @@ def main() -> int:
     parser.add_argument("--frequency", type=float, default=104.3, help="Tuning frequency in MHz")
     parser.add_argument(
         "--mode",
-        choices=("WFM", "NFM", "AM"),
+        choices=("WFM", "NFM", "AM", "ADSB"),
         default="WFM",
         help="Initial demodulation mode",
     )
+    parser.add_argument("--device-serial")
+    parser.add_argument("--usb-fd", type=int)
     parser.add_argument("--gain", type=float, default=29.7)
     parser.add_argument("--warmup", type=float, default=2.0)
     parser.add_argument("--no-rds", action="store_true")
@@ -1037,6 +1041,12 @@ def main() -> int:
         )
         return 0
 
+    if args.mode == "ADSB":
+        if args.simulate or (args.device_serial is None) == (args.usb_fd is None):
+            parser.error("ADSB requires exactly one of --device-serial or --usb-fd")
+    elif args.device_serial is not None or args.usb_fd is not None:
+        parser.error("These device options currently require ADSB mode")
+
     stopping = threading.Event()
 
     def on_signal(_signum: int, _frame: object) -> None:
@@ -1055,26 +1065,44 @@ def main() -> int:
             return 1
         stack.callback(stream.stop)
         forecasts = NoaaForecastService(stream.submit)
-        recognizer = (
-            stack.enter_context(VoskNativeAdapter(args.noaa_model, args.vosk_library))
-            if args.noaa_model and not args.simulate
-            else None
-        )
-        control = LiveRadioControl(
-            stream,
-            frequency_hz=round(args.frequency * 1_000_000),
-            gain_db=args.gain,
-            rds_enabled=not args.no_rds,
-            warmup_seconds=args.warmup,
-            simulate=args.simulate,
-            noaa_recognizer=recognizer,
-            noaa_forecasts=forecasts,
-        )
-        control.set_mode(args.mode, 0)
-        manager = ReceiverManager(
-            control, acquisition_token=os.environ.get("SDRFORGE_ACQUISITION_TOKEN")
-        )
-        control._capture_manager = manager
+        radio_control: LiveRadioControl | None = None
+        adsb_receiver: LiveAdsbReceiver | None = None
+        if args.mode == "ADSB":
+            from sdrforge.adapters.rtl_sdr import RtlSdrSource
+
+            adsb_receiver = LiveAdsbReceiver(
+                RtlSdrSource(device_serial=args.device_serial, usb_fd=args.usb_fd),
+                gain_db=args.gain,
+                on_snapshot=stream.submit_adsb,
+            )
+            manager = ReceiverManager(
+                ManagedAdsbReceiver(adsb_receiver),
+                acquisition_token=os.environ.get("SDRFORGE_ACQUISITION_TOKEN"),
+            )
+        else:
+            recognizer = (
+                stack.enter_context(
+                    VoskNativeAdapter(args.noaa_model, args.vosk_library)
+                )
+                if args.noaa_model and not args.simulate
+                else None
+            )
+            radio_control = LiveRadioControl(
+                stream,
+                frequency_hz=round(args.frequency * 1_000_000),
+                gain_db=args.gain,
+                rds_enabled=not args.no_rds,
+                warmup_seconds=args.warmup,
+                simulate=args.simulate,
+                noaa_recognizer=recognizer,
+                noaa_forecasts=forecasts,
+            )
+            radio_control.set_mode(args.mode, 0)
+            manager = ReceiverManager(
+                radio_control,
+                acquisition_token=os.environ.get("SDRFORGE_ACQUISITION_TOKEN"),
+            )
+            radio_control._capture_manager = manager
         stack.callback(manager.close)
         catalog, factory_presets = load_radio_catalog(
             radio_root=args.radio_root,
@@ -1088,10 +1116,13 @@ def main() -> int:
             "127.0.0.1",
             args.rest_port,
             shutdown_callback=stopping.set,
-            capture_control=control,
+            capture_control=radio_control,
             source_type="simulated" if args.simulate else "rtl_sdr",
             radio_api=radio_api,
-            noaa_history=forecasts.history,
+            noaa_history=forecasts.history if radio_control is not None else None,
+            adsb_snapshots=adsb_receiver.snapshots
+            if adsb_receiver is not None
+            else None,
         )
         stack.callback(rest.server_close)
         rigctl = RigctlServer(manager, "127.0.0.1", args.rigctl_port)

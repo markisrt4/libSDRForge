@@ -11,6 +11,8 @@ from threading import Event, Thread
 from typing import Any, Protocol
 from uuid import uuid4
 
+from sdrforge.adsb.snapshot import AdsbSnapshot
+from sdrforge.adsb.snapshot_store import snapshot_payload
 from sdrforge.protocols.zmq.publisher import ZmqTelemetryPublisher
 from sdrforge.telemetry.snapshots import receiver_snapshot, spectrum_snapshot
 
@@ -145,6 +147,15 @@ class TelemetryStream:
             self.dropped_messages += 1
             return False
         return True
+
+    def submit_adsb(self, snapshot: AdsbSnapshot) -> bool:
+        """!
+        @brief Queue a complete ADS-B snapshot for asynchronous delivery.
+        @param self Current instance.
+        @param snapshot Immutable aircraft publication.
+        @return Whether the telemetry queue accepted the snapshot.
+        """
+        return self.submit("adsb.snapshot", snapshot_payload(snapshot))
 
     def submit_spectrum(
         self,

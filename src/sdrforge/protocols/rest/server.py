@@ -10,6 +10,7 @@ from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
+from sdrforge.adsb.snapshot_store import AdsbSnapshotStore, encode_snapshot
 from sdrforge.controllers.receiver_manager import ReceiverManager
 from sdrforge.interfaces.receiver_control_if import ReceiverControlIf
 from sdrforge.protocols.rest.radio_api import RadioApi
@@ -35,6 +36,7 @@ class RestControlServer(ThreadingHTTPServer):
         source_type: str | None = None,
         radio_api: RadioApi | None = None,
         noaa_status: Callable[[], dict[str, object]] | None = None,
+        adsb_snapshots: AdsbSnapshotStore | None = None,
     ) -> None:
         """!
         @brief Initialize the instance.
@@ -50,12 +52,14 @@ class RestControlServer(ThreadingHTTPServer):
         @param source_type Actual IQ source selected at server startup.
         @param radio_api Optional radio catalog and preset request dispatcher.
         @param noaa_status Optional live NOAA reception diagnostics provider.
+        @param adsb_snapshots Optional shared ADS-B snapshot store.
         """
         self.receiver = receiver
         self.shutdown_callback = shutdown_callback
         self.capture_control = capture_control
         self.noaa_history = noaa_history
         self.noaa_status = noaa_status
+        self.adsb_snapshots = adsb_snapshots
 
         self.source_type = source_type
         self.radio_api = radio_api
@@ -125,6 +129,8 @@ class RestControlHandler(BaseHTTPRequestHandler):
                 "/v1/weather/noaa/status",
             }:
                 self._respond_noaa()
+            elif self.path in {"/v1/adsb/aircraft", "/v1/adsb/status"}:
+                self._respond_adsb()
             elif self.path == "/v1/rf/config":
                 self._respond(200, receiver.get_rf_configuration())
             elif self.path == "/v1/capture/iq":
@@ -168,6 +174,20 @@ class RestControlHandler(BaseHTTPRequestHandler):
                 self._respond(404, {"error": "not_found"})
         except (OSError, RuntimeError, ValueError) as exc:
             self._respond(503, {"error": str(exc)})
+
+    def _respond_adsb(self) -> None:
+        store = self.server.adsb_snapshots
+        if store is None:
+            self._respond(404, {"error": "adsb_not_supported"})
+            return
+        snapshot = store.latest()
+        if snapshot is None:
+            self._respond(200, {"schema_version": 1, "payload": None})
+            return
+        payload = json.loads(encode_snapshot(snapshot))
+        if self.path.endswith("/status"):
+            payload.pop("aircraft", None)
+        self._respond(200, payload)
 
     def _respond_noaa(self) -> None:
         history = self.server.noaa_history

@@ -11,8 +11,11 @@ from pathlib import Path
 
 import numpy as np
 
-from .iq_stream import StreamingAdsbDemodulator
+from sdrforge.models.iq import IqBlock
+
+from .acquisition import AdsbIqAcquisition
 from .receiver_session import AdsbReceiverSession, ReceiverStatistics
+from .tracker import Aircraft
 
 SYNTHETIC_FRAMES = (
     "8D40621D58C382D690C8AC2863A7",
@@ -80,34 +83,37 @@ def run_iq_replay(
     """
     if chunk_samples < 1:
         raise ValueError("chunk_samples must be >= 1")
-    receiver = StreamingAdsbDemodulator(sample_rate)
-    session = AdsbReceiverSession()
+    if (
+        not np.isfinite(sample_rate)
+        or not float(sample_rate).is_integer()
+        or sample_rate < 2e6
+    ):
+        raise ValueError("sample_rate must be an integer >= 2e6")
+    rate = int(sample_rate)
+    acquisition = AdsbIqAcquisition(rate)
     sample_count = 0
     start = time.monotonic()
+
+    def report(aircraft: Aircraft) -> None:
+        emit(
+            f"icao={aircraft.icao} callsign={aircraft.callsign or '-'} "
+            f"lat={aircraft.latitude} lon={aircraft.longitude}"
+        )
+
     with Path(path).open("rb") as stream:
         while data := stream.read(chunk_samples * 2):
-            pairs = np.frombuffer(data[: len(data) // 2 * 2], dtype=np.uint8)
-            if len(pairs) == 0:
+            raw = data[: len(data) // 2 * 2]
+            if not raw:
                 continue
-            iq = (
-                (pairs[::2].astype(np.float32) - 127.5)
-                + 1j * (pairs[1::2].astype(np.float32) - 127.5)
-            ) / 127.5
-            for frame in receiver.feed(iq):
-                aircraft = session.accept(frame, sample_count / sample_rate)
-                if verbose and aircraft is not None:
-                    emit(
-                        f"icao={aircraft.icao} callsign={aircraft.callsign or '-'} "
-                        f"lat={aircraft.latitude} lon={aircraft.longitude}"
-                    )
-            sample_count += len(iq)
-    stats = session.statistics(sample_count / sample_rate)
+            acquisition.feed(
+                IqBlock(raw, 1_090_000_000, rate, sample_count * 1_000_000_000 // rate),
+                on_aircraft=report if verbose else None,
+            )
+            sample_count += len(raw) // 2
+    stats = acquisition.session.statistics(sample_count / sample_rate)
     result = dict(stats.__dict__)
-    result.update(
-        samples_processed=sample_count,
-        sample_rate=sample_rate,
-        elapsed_seconds=round(time.monotonic() - start, 3),
-    )
+    result.update(acquisition.metrics())
+    result["elapsed_seconds"] = round(time.monotonic() - start, 3)
     emit(json.dumps(result, sort_keys=True))
     return stats
 
