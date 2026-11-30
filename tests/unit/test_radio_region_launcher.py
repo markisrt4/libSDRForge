@@ -39,9 +39,7 @@ def _load(tmp_path, content, *, override=None):
 
 
 def test_persistent_region_loaded(tmp_path):
-    assert _load(
-        tmp_path, "SDRFORGE_RADIO_ROOT=/some/path\nSDRFORGE_RADIO_LOCALE=romeo\n"
-    ) == [
+    assert _load(tmp_path, "SDRFORGE_RADIO_ROOT=/some/path\nSDRFORGE_RADIO_LOCALE=romeo\n") == [
         "/some/path",
         "romeo",
     ]

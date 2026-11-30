@@ -119,9 +119,7 @@ class LiveAdsbReceiver:
                 self._publish(self._last_iq_time)
 
     def _publish(self, now: float) -> None:
-        snapshot = self._publisher.capture(
-            self.acquisition, now=now, running=self.running
-        )
+        snapshot = self._publisher.capture(self.acquisition, now=now, running=self.running)
         self.snapshots.publish(snapshot)
         if self._on_snapshot is not None:
             self._on_snapshot(snapshot)

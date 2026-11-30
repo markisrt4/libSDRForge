@@ -15,9 +15,7 @@ from sdrforge.protocols.rds.tmc_discovery import TmcDiscovery
 
 class RedseaAdapterTest(unittest.TestCase):
     def test_complete_tmc_group_preserves_provenance(self) -> None:
-        record = parse_redsea_line(
-            '{"group":"8A","pi":"0x7ADA","raw_data":"7ADA 80E2 C323 7837"}'
-        )
+        record = parse_redsea_line('{"group":"8A","pi":"0x7ADA","raw_data":"7ADA 80E2 C323 7837"}')
         self.assertIsNotNone(record)
         assert record is not None
         self.assertIsNotNone(record.group)

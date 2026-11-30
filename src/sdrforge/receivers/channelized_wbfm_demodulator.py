@@ -41,9 +41,7 @@ class ChannelizedWbfmDemodulator:
             raise ValueError("channelized WFM requires 240 kSPS IQ and 48 kHz PCM")
         if deemphasis_us <= 0 or deviation_hz <= 0:
             raise ValueError("deemphasis and deviation must be positive")
-        self._audio_sos = signal.iirdesign(
-            15_000, 24_000, 1, 70, fs=input_rate_hz, output="sos"
-        )
+        self._audio_sos = signal.iirdesign(15_000, 24_000, 1, 70, fs=input_rate_hz, output="sos")
         self._alpha = 1 - np.exp(-1 / (audio_rate_hz * deemphasis_us * 1e-6))
         self._scale = input_rate_hz / (2 * np.pi * deviation_hz)
         self.reset()

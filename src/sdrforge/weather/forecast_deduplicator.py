@@ -32,9 +32,7 @@ class NoaaForecastDeduplicator:
         @brief Initialize forecast revision history.
         @param self The deduplicator instance.
         """
-        self._seen: dict[
-            tuple[int, tuple[str, ...], str], tuple[ForecastPeriod, int]
-        ] = {}
+        self._seen: dict[tuple[int, tuple[str, ...], str], tuple[ForecastPeriod, int]] = {}
 
     def observe(
         self,

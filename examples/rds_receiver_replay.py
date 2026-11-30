@@ -24,10 +24,7 @@ def replay(
     extractor_cutoff_hz: float = 3_000.0,
 ) -> dict:
     meta = json.loads(path.with_suffix(path.suffix + ".json").read_text())
-    if (
-        meta.get("format") != "rtl_u8_interleaved_iq"
-        or meta.get("sample_rate_hz") != 2_400_000
-    ):
+    if meta.get("format") != "rtl_u8_interleaved_iq" or meta.get("sample_rate_hz") != 2_400_000:
         raise ValueError("expected 2.4 MSPS RTL unsigned IQ")
     if meta.get("gaps"):
         raise ValueError("IQ recording has gaps")

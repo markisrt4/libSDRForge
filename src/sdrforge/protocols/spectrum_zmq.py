@@ -102,9 +102,7 @@ class SpectrumZmqPublisher:
         @return The operation result.
         """
         try:
-            self._socket.send_multipart(
-                [TOPIC, encode_spectrum(frame)], flags=self._zmq.NOBLOCK
-            )
+            self._socket.send_multipart([TOPIC, encode_spectrum(frame)], flags=self._zmq.NOBLOCK)
             return True
         except self._zmq.Again:
             return False

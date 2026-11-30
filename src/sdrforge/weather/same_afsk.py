@@ -225,6 +225,4 @@ def decode_same_audio(
     @param baud_offsets The baud offsets value.
     @return The operation result.
     """
-    return decode_same_audio_diagnostic(
-        audio, sample_rate, baud_offsets=baud_offsets
-    ).data
+    return decode_same_audio_diagnostic(audio, sample_rate, baud_offsets=baud_offsets).data

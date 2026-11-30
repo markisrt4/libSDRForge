@@ -31,9 +31,7 @@ def synthetic_multiplex(seconds: float = 4.0) -> np.ndarray:
     # encoded 104-bit waveform incorrectly resets differential state at every
     # group boundary and corrupts the first decoded bit of every group.
     count = int(seconds * SAMPLE_RATE)
-    positions = np.floor(np.arange(count) * HALF_BIT_RATE / SAMPLE_RATE).astype(
-        np.int64
-    )
+    positions = np.floor(np.arange(count) * HALF_BIT_RATE / SAMPLE_RATE).astype(np.int64)
     total_bits = int(positions[-1] // 2) + 1 if count else 0
     data = np.resize(np.asarray(bits, dtype=np.uint8), total_bits)
     encoded = np.bitwise_xor.accumulate(data)

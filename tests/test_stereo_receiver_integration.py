@@ -45,10 +45,7 @@ class StereoReceiverIntegrationTest(unittest.TestCase):
         iq = self.modulated_iq()
         expected = ChannelizedStereoWbfmDemodulator().process(iq)
         receiver = ChannelizedStereoWbfmDemodulator()
-        pieces = [
-            receiver.process(iq[start : start + 1237])
-            for start in range(0, len(iq), 1237)
-        ]
+        pieces = [receiver.process(iq[start : start + 1237]) for start in range(0, len(iq), 1237)]
         np.testing.assert_allclose(np.concatenate(pieces), expected, atol=1e-5)
 
     def test_reset_restores_fresh_receiver_behavior(self) -> None:

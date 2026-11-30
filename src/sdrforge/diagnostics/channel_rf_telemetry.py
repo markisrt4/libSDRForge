@@ -26,9 +26,7 @@ class ChannelRfTelemetry:
     iq_samples: int
 
 
-def measure_channel_rf(
-    iq: np.ndarray, *, adc_clip_fraction: float = 0.0
-) -> ChannelRfTelemetry:
+def measure_channel_rf(iq: np.ndarray, *, adc_clip_fraction: float = 0.0) -> ChannelRfTelemetry:
     """!
     @brief Estimate in-channel spectral contrast, not calibrated RF SNR.
 
@@ -80,6 +78,5 @@ def adc_clip_fraction(raw: bytes, *, threshold: int = 2) -> float:
     if not len(values):
         return 0.0
     return float(
-        np.count_nonzero((values <= threshold) | (values >= 255 - threshold))
-        / len(values)
+        np.count_nonzero((values <= threshold) | (values >= 255 - threshold)) / len(values)
     )

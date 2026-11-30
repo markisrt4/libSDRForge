@@ -36,12 +36,8 @@ class NbfmMonoDemodulatorTest(unittest.TestCase):
         wide = NbfmMonoDemodulator(channel_bandwidth_hz=25_000)
         # Second RF stage operates after decimation to 240 kSPS.
         frequency = [8_000]
-        narrow_response = signal.sosfreqz(
-            narrow._rf_stages[1][1], worN=frequency, fs=240_000
-        )[1]
-        wide_response = signal.sosfreqz(
-            wide._rf_stages[1][1], worN=frequency, fs=240_000
-        )[1]
+        narrow_response = signal.sosfreqz(narrow._rf_stages[1][1], worN=frequency, fs=240_000)[1]
+        wide_response = signal.sosfreqz(wide._rf_stages[1][1], worN=frequency, fs=240_000)[1]
         self.assertLess(abs(narrow_response[0]), abs(wide_response[0]) * 0.1)
 
     def test_rejects_unsupported_channel_bandwidth(self) -> None:
@@ -49,9 +45,7 @@ class NbfmMonoDemodulatorTest(unittest.TestCase):
             NbfmMonoDemodulator(channel_bandwidth_hz=1_234)
 
     def test_tone_and_output_rate(self) -> None:
-        output = NbfmMonoDemodulator().process(
-            IqBlock(make_tone(), 162_550_000, 2_400_000, 1)
-        )
+        output = NbfmMonoDemodulator().process(IqBlock(make_tone(), 162_550_000, 2_400_000, 1))
         self.assertEqual(len(output), 2400)
         self.assertGreater(float(np.std(output[500:])), 0.001)
         spectrum = np.abs(np.fft.rfft(output[500:]))
@@ -60,9 +54,7 @@ class NbfmMonoDemodulatorTest(unittest.TestCase):
 
     def test_streaming_matches_single_block(self) -> None:
         packed = make_tone()
-        whole = NbfmMonoDemodulator().process(
-            IqBlock(packed, 162_550_000, 2_400_000, 1)
-        )
+        whole = NbfmMonoDemodulator().process(IqBlock(packed, 162_550_000, 2_400_000, 1))
         decoder = NbfmMonoDemodulator()
         pieces = [
             decoder.process(IqBlock(packed[i : i + 20_000], 162_550_000, 2_400_000, 1))

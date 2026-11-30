@@ -129,9 +129,7 @@ class VirtualReceiverManager:
         for config, _ in self._channels.values():
             offset = abs(config.frequency_hz - block.center_frequency_hz)
             if offset + config.bandwidth_hz / 2 >= half_span:
-                raise ValueError(
-                    f"channel {config.name!r} outside captured RF bandwidth"
-                )
+                raise ValueError(f"channel {config.name!r} outside captured RF bandwidth")
         return {
             name: converter.process(block, config.frequency_hz)
             for name, (config, converter) in self._channels.items()

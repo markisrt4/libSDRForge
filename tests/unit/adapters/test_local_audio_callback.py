@@ -46,9 +46,7 @@ def audio(monkeypatch):
         streams.append(stream)
         return stream
 
-    monkeypatch.setitem(
-        sys.modules, "sounddevice", SimpleNamespace(OutputStream=open_stream)
-    )
+    monkeypatch.setitem(sys.modules, "sounddevice", SimpleNamespace(OutputStream=open_stream))
     sink = LocalAudioSink(sample_rate=100)
     yield sink, streams
     sink.close()
@@ -122,9 +120,7 @@ def test_oversized_chunk_is_bounded(audio):
 def test_startup_latency(audio, monkeypatch):
     sink, streams = audio
     clock = iter((10.0, 10.75))
-    monkeypatch.setattr(
-        "sdrforge.adapters.local_audio_sink.monotonic", lambda: next(clock)
-    )
+    monkeypatch.setattr("sdrforge.adapters.local_audio_sink.monotonic", lambda: next(clock))
     sink.write(np.ones(60))
     assert sink.diagnostics()["startup_latency_ms"] is None
     streams[0].render(20)

@@ -83,11 +83,7 @@ def multiplex_to_pcm(multiplex: np.ndarray, *, amplitude: float = 0.2) -> bytes:
         raise ValueError("expected one-dimensional numeric multiplex samples")
     if not np.all(np.isfinite(values)):
         raise ValueError("multiplex contains nonfinite samples")
-    return (
-        (np.clip(values.astype(np.float64) * amplitude, -1, 1) * 32767)
-        .astype("<i2")
-        .tobytes()
-    )
+    return (np.clip(values.astype(np.float64) * amplitude, -1, 1) * 32767).astype("<i2").tobytes()
 
 
 class RedseaRdsAdapter:

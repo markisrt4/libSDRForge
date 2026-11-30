@@ -47,9 +47,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path, help="Existing NOAA transcript JSONL")
     parser.add_argument("--output", type=Path, help="Completed forecasts JSONL")
-    parser.add_argument(
-        "--forecast-zmq-endpoint", help="Optional dedicated ZMQ PUB endpoint"
-    )
+    parser.add_argument("--forecast-zmq-endpoint", help="Optional dedicated ZMQ PUB endpoint")
     parser.add_argument(
         "--publish-interval",
         type=float,
@@ -79,9 +77,7 @@ def main() -> None:
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)
         output_context = (
-            args.output.open("w", encoding="utf-8")
-            if args.output
-            else nullcontext(None)
+            args.output.open("w", encoding="utf-8") if args.output else nullcontext(None)
         )
         with output_context as output:
 

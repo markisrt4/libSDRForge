@@ -33,10 +33,7 @@ def test_replay_assembles_across_segments(tmp_path):
 def test_replay_ignores_metadata_and_empty_transcript(tmp_path):
     source = tmp_path / "events.jsonl"
     source.write_text(
-        json.dumps({"event": "noaa_probe_complete"})
-        + "\n"
-        + json.dumps({"transcript": ""})
-        + "\n"
+        json.dumps({"event": "noaa_probe_complete"}) + "\n" + json.dumps({"transcript": ""}) + "\n"
     )
     output = []
     assert replay_transcripts(source, emit=output.append) == (1, 0)

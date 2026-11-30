@@ -31,9 +31,7 @@ def translate_iq(
     if offset_hz == 0:
         return iq
     indices = np.arange(len(iq), dtype=np.float64) + sample_index
-    translated: np.ndarray = iq * np.exp(
-        -2j * np.pi * offset_hz * indices / sample_rate_hz
-    )
+    translated: np.ndarray = iq * np.exp(-2j * np.pi * offset_hz * indices / sample_rate_hz)
     return translated
 
 
@@ -69,9 +67,7 @@ class DigitalDownconverter:
         self._factor = input_rate_hz // output_rate_hz
         passband = channel_bandwidth_hz / 2
         stopband = (passband + output_rate_hz / 2) / 2
-        self._sos = signal.iirdesign(
-            passband, stopband, 1, 65, fs=input_rate_hz, output="sos"
-        )
+        self._sos = signal.iirdesign(passband, stopband, 1, 65, fs=input_rate_hz, output="sos")
         self.reset()
 
     def reset(self) -> None:
@@ -119,9 +115,7 @@ class DigitalDownconverter:
         # Avoid constructing a full-rate oscillator and multiplying every
         # sample by unity; retain the same filter and decimation state.
         shifted = translate_iq(iq, offset, self.input_rate_hz, self._sample_index)
-        filtered, self._state = cast(Any, signal.sosfilt)(
-            self._sos, shifted, zi=self._state
-        )
+        filtered, self._state = cast(Any, signal.sosfilt)(self._sos, shifted, zi=self._state)
         result = filtered[self._phase :: self._factor]
         self._phase = (self._phase - count) % self._factor
         self._sample_index = (self._sample_index + count) % self.input_rate_hz

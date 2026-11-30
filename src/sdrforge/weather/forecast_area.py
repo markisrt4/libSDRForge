@@ -96,9 +96,7 @@ class ForecastAreaTracker:
         """
         return self._boundary_status
 
-    def observe_completed(
-        self, transcript: str, period: str | None = None
-    ) -> str | None:
+    def observe_completed(self, transcript: str, period: str | None = None) -> str | None:
         """!
         @brief Return current area and process headers for subsequent forecasts.
         @param self The tracker instance.
@@ -152,17 +150,13 @@ class ForecastAreaTracker:
             # Only accept a list with an explicit conjunction between counties.
             # Avoid treating arbitrary speech as a multi-county announcement.
             names = tuple(
-                dict.fromkeys(
-                    _normalize_county(match.group(1)) + " county" for match in counties
-                )
+                dict.fromkeys(_normalize_county(match.group(1)) + " county" for match in counties)
             )
             separators = [
                 suffix[left.end() : right.start()].strip().lower()
                 for left, right in pairwise(counties)
             ]
-            valid_group = all(
-                sep in ("and", "or", ",", ", and", "") for sep in separators
-            )
+            valid_group = all(sep in ("and", "or", ",", ", and", "") for sep in separators)
             self._areas = names if names and valid_group else ()
             self._area = self._areas[0] if len(self._areas) == 1 else None
         return current

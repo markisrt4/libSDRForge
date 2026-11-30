@@ -92,8 +92,6 @@ class RdsSignalDiagnostics:
         pilot = band(18_800, 19_200)
         rds = band(54_600, 59_400)
         # Nearby reference bands avoid the nominal RDS sidebands.
-        noise = (
-            10 ** (band(49_000, 51_400) / 10) + 10 ** (band(62_600, 65_000) / 10)
-        ) / 2
+        noise = (10 ** (band(49_000, 51_400) / 10) + 10 ** (band(62_600, 65_000) / 10)) / 2
         noise_db = float(10 * np.log10(max(noise, 1e-15)))
         return RdsSignalSnapshot(pilot, rds, noise_db, rds - noise_db)

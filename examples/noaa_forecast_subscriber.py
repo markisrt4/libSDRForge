@@ -26,10 +26,7 @@ def decode_forecast_message(message: bytes) -> dict:
     if not isinstance(envelope, dict) or envelope.get("schema_version") != 1:
         raise ValueError("unsupported telemetry envelope")
     payload = envelope.get("payload")
-    if (
-        not isinstance(payload, dict)
-        or payload.get("event") != "noaa_forecast_completed"
-    ):
+    if not isinstance(payload, dict) or payload.get("event") != "noaa_forecast_completed":
         raise ValueError("invalid NOAA forecast payload")
     return payload
 
@@ -168,9 +165,7 @@ def main() -> None:
     parser.add_argument(
         "--count", type=int, default=0, help="Exit after N events; 0 means continuous"
     )
-    parser.add_argument(
-        "--json", action="store_true", help="Print raw JSONL instead of TUI"
-    )
+    parser.add_argument("--json", action="store_true", help="Print raw JSONL instead of TUI")
     args = parser.parse_args()
     if args.count < 0:
         parser.error("--count must be nonnegative")
@@ -248,9 +243,7 @@ def main() -> None:
                     body_height = max(
                         1,
                         size.lines
-                        - len(
-                            dashboard_lines(events, width=size.columns, errors=errors)
-                        )
+                        - len(dashboard_lines(events, width=size.columns, errors=errors))
                         - 2,
                     )
                     scroll = min(

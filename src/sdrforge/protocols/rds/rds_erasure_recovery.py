@@ -72,7 +72,7 @@ def recover_block(
     matches: list[RdsRecoveredBlock] = []
     for values in product((0, 1), repeat=len(erased)):
         candidate = [int(bit) for bit in bits]
-        for position, value in zip(erased, values):
+        for position, value in zip(erased, values, strict=False):
             candidate[position] = value
         word = 0
         for bit in candidate:
@@ -80,7 +80,5 @@ def recover_block(
         for offset in dict.fromkeys(expected_offsets):
             decoded = decode_block(word, offset)
             if decoded is not None:
-                matches.append(
-                    RdsRecoveredBlock(decoded[0], decoded[1], erased, values)
-                )
+                matches.append(RdsRecoveredBlock(decoded[0], decoded[1], erased, values))
     return matches[0] if len(matches) == 1 else None

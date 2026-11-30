@@ -61,15 +61,11 @@ class AircraftTracker:
         updated = replace(
             current,
             last_seen=now,
-            callsign=message.callsign
-            if message.callsign is not None
-            else current.callsign,
+            callsign=message.callsign if message.callsign is not None else current.callsign,
             altitude_ft=message.altitude_ft
             if message.altitude_ft is not None
             else current.altitude_ft,
-            speed_kt=message.speed_kt
-            if message.speed_kt is not None
-            else current.speed_kt,
+            speed_kt=message.speed_kt if message.speed_kt is not None else current.speed_kt,
             heading_deg=message.heading_deg
             if message.heading_deg is not None
             else current.heading_deg,
@@ -97,9 +93,7 @@ class AircraftTracker:
                         most_recent_odd=odd[0] > even[0],
                     )
                     if position is not None:
-                        updated = replace(
-                            updated, latitude=position[0], longitude=position[1]
-                        )
+                        updated = replace(updated, latitude=position[0], longitude=position[1])
         self._aircraft[message.icao] = updated
         return updated
 

@@ -51,9 +51,7 @@ class RdsAlignmentDiagnosticTest(unittest.TestCase):
         self.assertEqual(result["complete_groups_with_single_erasures"], 0)
 
     def test_known_block(self) -> None:
-        self.assertEqual(
-            inspect_block(self.bits[:26], self.valid[:26], "A"), (0x5BDB, 0)
-        )
+        self.assertEqual(inspect_block(self.bits[:26], self.valid[:26], "A"), (0x5BDB, 0))
 
 
 if __name__ == "__main__":

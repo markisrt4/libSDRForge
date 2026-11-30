@@ -30,7 +30,7 @@ def ps_group(index: int, pair: str, pi: int = 0x4961) -> list[int]:
     payload = (pi, index, 0, (ord(pair[0]) << 8) | ord(pair[1]))
     offsets = (0x0FC, 0x198, 0x168, 0x1B4)
     return [
-        independent_checkword(data, offset) for data, offset in zip(payload, offsets)
+        independent_checkword(data, offset) for data, offset in zip(payload, offsets, strict=False)
     ]
 
 

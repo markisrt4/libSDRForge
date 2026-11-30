@@ -47,9 +47,7 @@ class AmMonoDemodulator:
         if agc_target <= 0 or agc_time_constant_s <= 0:
             raise ValueError("AGC target and time constant must be positive")
         if channel_bandwidth_hz not in (6_000, 10_000, 12_500, 25_000):
-            raise ValueError(
-                "AM channel bandwidth must be 6000, 10000, 12500, or 25000 Hz"
-            )
+            raise ValueError("AM channel bandwidth must be 6000, 10000, 12500, or 25000 Hz")
         self.channel_frequency_hz: int | None = None
         self._sample_index = 0
         self.channel_bandwidth_hz = channel_bandwidth_hz
@@ -66,9 +64,7 @@ class AmMonoDemodulator:
         )
         self._rf_state = np.zeros((len(self._rf_sos), 2), dtype=np.complex128)
         self._rf_phase = 0
-        self._audio_sos = signal.butter(
-            5, audio_bandwidth_hz, fs=audio_rate_hz, output="sos"
-        )
+        self._audio_sos = signal.butter(5, audio_bandwidth_hz, fs=audio_rate_hz, output="sos")
         self._audio_state = np.zeros((len(self._audio_sos), 2))
         # Remove carrier/DC after envelope detection.
         # A 5 ms carrier tracker rejects startup envelope transients while
@@ -95,18 +91,14 @@ class AmMonoDemodulator:
         if block.sample_rate_hz != self.sample_rate_hz or len(block.samples) % 2:
             raise ValueError("Unexpected IQ rate or incomplete IQ sample")
         raw = np.frombuffer(block.samples, dtype=np.uint8).astype(np.float32)
-        iq = (((raw[::2] - 127.5) + 1j * (raw[1::2] - 127.5)) / 127.5).astype(
-            np.complex64
-        )
+        iq = (((raw[::2] - 127.5) + 1j * (raw[1::2] - 127.5)) / 127.5).astype(np.complex64)
         frequency = self.channel_frequency_hz or block.center_frequency_hz
         offset = frequency - block.center_frequency_hz
         if abs(offset) + self.channel_bandwidth_hz / 2 >= self.sample_rate_hz / 2:
             raise ValueError("channel falls outside captured RF bandwidth")
         iq = translate_iq(iq, offset, self.sample_rate_hz, self._sample_index)
         self._sample_index = (self._sample_index + len(iq)) % self.sample_rate_hz
-        filtered, self._rf_state = cast(Any, signal.sosfilt)(
-            self._rf_sos, iq, zi=self._rf_state
-        )
+        filtered, self._rf_state = cast(Any, signal.sosfilt)(self._rf_sos, iq, zi=self._rf_state)
         length = len(filtered)
         decimated = filtered[self._rf_phase :: 50]
         self._rf_phase = (self._rf_phase - length) % 50
@@ -118,13 +110,9 @@ class AmMonoDemodulator:
             # than ramping up from zero and producing a large DC transient.
             self._dc_state[0] = (1 - self._dc_alpha) * float(envelope[0])
             self._dc_initialized = True
-        dc, self._dc_state = signal.lfilter(
-            self._dc_b, self._dc_a, envelope, zi=self._dc_state
-        )
+        dc, self._dc_state = signal.lfilter(self._dc_b, self._dc_a, envelope, zi=self._dc_state)
         audio = envelope - dc
-        audio, self._audio_state = signal.sosfilt(
-            self._audio_sos, audio, zi=self._audio_state
-        )
+        audio, self._audio_state = signal.sosfilt(self._audio_sos, audio, zi=self._audio_state)
         # AGC is block-independent: update the power estimate per sample.
         power = np.square(audio)
         smoothed, _state = signal.lfilter(

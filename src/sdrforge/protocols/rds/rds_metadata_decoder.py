@@ -129,9 +129,7 @@ class RdsMetadataDecoder:
             if version_b:
                 self._rt[index] = self._chars(group.block_d)
             else:
-                self._rt[index] = self._chars(group.block_c) + self._chars(
-                    group.block_d
-                )
+                self._rt[index] = self._chars(group.block_c) + self._chars(group.block_d)
             # A carriage return terminates RadioText. Otherwise publish
             # only when all 16 segments have arrived.
             joined = ""

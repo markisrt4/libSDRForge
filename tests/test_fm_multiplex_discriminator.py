@@ -33,9 +33,7 @@ class FmMultiplexDiscriminatorTest(unittest.TestCase):
     def test_streaming_matches_whole_block(self):
         rate = 240_000
         t = np.arange(48_000) / rate
-        phase = np.cumsum(0.2 * np.sin(2 * np.pi * 1_000 * t)) * (
-            2 * np.pi * 75_000 / rate
-        )
+        phase = np.cumsum(0.2 * np.sin(2 * np.pi * 1_000 * t)) * (2 * np.pi * 75_000 / rate)
         iq = np.exp(1j * phase).astype(np.complex64)
         expected = FmMultiplexDiscriminator().process(iq)
         decoder = FmMultiplexDiscriminator()

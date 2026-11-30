@@ -20,9 +20,7 @@ class VoskNativeAdapter:
     @brief Offline speech recognizer backed by libvosk's stable C API.
     """
 
-    def __init__(
-        self, model_path: str | Path, library_path: str | Path | None = None
-    ) -> None:
+    def __init__(self, model_path: str | Path, library_path: str | Path | None = None) -> None:
         """!
         @brief Provide   init   behavior.
         @param self The current instance.
@@ -35,8 +33,7 @@ class VoskNativeAdapter:
         candidate = (
             str(library_path)
             if library_path is not None
-            else os.environ.get("SDRFORGE_VOSK_LIBRARY")
-            or ctypes.util.find_library("vosk")
+            else os.environ.get("SDRFORGE_VOSK_LIBRARY") or ctypes.util.find_library("vosk")
         )
         if not candidate:
             raise RuntimeError(
@@ -46,9 +43,7 @@ class VoskNativeAdapter:
         try:
             lib = ctypes.CDLL(candidate)
         except OSError as exc:
-            raise RuntimeError(
-                f"Unable to load native Vosk library {candidate}: {exc}"
-            ) from exc
+            raise RuntimeError(f"Unable to load native Vosk library {candidate}: {exc}") from exc
         self._configure(lib)
         model = lib.vosk_model_new(os.fsencode(path))
         if not model:
@@ -77,9 +72,7 @@ class VoskNativeAdapter:
                 func.argtypes = args
                 func.restype = result
         except AttributeError as exc:
-            raise RuntimeError(
-                f"Native Vosk library missing required C API symbol: {exc}"
-            ) from exc
+            raise RuntimeError(f"Native Vosk library missing required C API symbol: {exc}") from exc
 
     def close(self) -> None:
         """!

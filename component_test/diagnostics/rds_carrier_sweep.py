@@ -21,10 +21,7 @@ from sdrforge.protocols.rds.rds_symbol_timing_recovery import RdsSymbolTimingRec
 
 def run(path: Path, seconds: float, bandwidths: list[float]) -> None:
     meta = json.loads(path.with_suffix(path.suffix + ".json").read_text())
-    if (
-        meta.get("format") != "rtl_u8_interleaved_iq"
-        or meta.get("sample_rate_hz") != 2_400_000
-    ):
+    if meta.get("format") != "rtl_u8_interleaved_iq" or meta.get("sample_rate_hz") != 2_400_000:
         raise ValueError("expected 2.4 MSPS RTL unsigned IQ")
     if meta.get("gaps"):
         raise ValueError("cannot sweep across recorded IQ gaps")
@@ -65,7 +62,7 @@ def run(path: Path, seconds: float, bandwidths: list[float]) -> None:
                 corrected = track["carrier"].process(extracted)
                 halves = track["timing"].process(corrected)
                 for decoder, (bits_out, valid_out) in zip(
-                    track["decoders"], track["collected"]
+                    track["decoders"], track["collected"], strict=False
                 ):
                     bits, valid = decoder.process(halves)
                     bits_out.extend(bits.tolist())
@@ -75,15 +72,13 @@ def run(path: Path, seconds: float, bandwidths: list[float]) -> None:
     for track in tracks:
         phases = []
         for phase, (decoder, (bits, valid)) in enumerate(
-            zip(track["decoders"], track["collected"])
+            zip(track["decoders"], track["collected"], strict=False)
         ):
             phases.append(
                 {
                     "phase": phase,
                     "invalid_pair_fraction": (
-                        decoder.invalid_pairs / decoder.total_pairs
-                        if decoder.total_pairs
-                        else None
+                        decoder.invalid_pairs / decoder.total_pairs if decoder.total_pairs else None
                     ),
                     **score(bits, valid),
                 }
@@ -120,12 +115,8 @@ def main() -> None:
         default=[0.003, 0.0075, 0.015, 0.03, 0.06],
     )
     args = parser.parse_args()
-    if args.seconds <= 0 or any(
-        not 0 < bandwidth < 0.2 for bandwidth in args.bandwidths
-    ):
-        parser.error(
-            "seconds must be positive and bandwidths must be between 0 and 0.2"
-        )
+    if args.seconds <= 0 or any(not 0 < bandwidth < 0.2 for bandwidth in args.bandwidths):
+        parser.error("seconds must be positive and bandwidths must be between 0 and 0.2")
     run(args.input.expanduser(), args.seconds, args.bandwidths)
 
 

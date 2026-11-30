@@ -25,11 +25,7 @@ def test_air_and_ham_profiles_are_packaged():
     assert profiles["ham_70cm"].default_mode.name == "NFM"
     for preset in presets:
         profile = profiles[preset.profile_key]
-        assert (
-            profile.minimum_frequency_hz
-            <= preset.frequency_hz
-            <= profile.maximum_frequency_hz
-        )
+        assert profile.minimum_frequency_hz <= preset.frequency_hz <= profile.maximum_frequency_hz
         assert preset.owner == "factory"
         assert preset.origin == "factory"
 

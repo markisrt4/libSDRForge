@@ -38,9 +38,7 @@ class WbfmReceiverTest(unittest.TestCase):
         receiver.reset(preserve_metadata=True)
         self.assertIsNotNone(receiver.rds_status)
         with self.assertRaises(ValueError):
-            WbfmReceiver(
-                channel_frequency_hz=104_300_000, mode="mono", rds_enabled=True
-            )
+            WbfmReceiver(channel_frequency_hz=104_300_000, mode="mono", rds_enabled=True)
 
     def test_chunked_matches_whole(self) -> None:
         block = synthetic_block(48_000)
@@ -48,9 +46,7 @@ class WbfmReceiverTest(unittest.TestCase):
         receiver = WbfmReceiver(channel_frequency_hz=104_300_000)
         raw = block.samples
         chunks = [
-            receiver.process(
-                IqBlock(raw[start : start + 4934], 104_300_000, 2_400_000, 0)
-            )
+            receiver.process(IqBlock(raw[start : start + 4934], 104_300_000, 2_400_000, 0))
             for start in range(0, len(raw), 4934)
         ]
         np.testing.assert_allclose(np.concatenate(chunks), whole, atol=1e-5)

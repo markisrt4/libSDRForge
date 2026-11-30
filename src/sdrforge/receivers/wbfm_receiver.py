@@ -73,9 +73,7 @@ class WbfmReceiver:
         self._redsea_records: tuple[RedseaRecord, ...] = ()
         self._tmc_tracker = AlertCCandidateTracker() if rds_enabled else None
         self.channel_frequency_hz = channel_frequency_hz
-        self._downconverter = DigitalDownconverter(
-            channel_bandwidth_hz=channel_bandwidth_hz
-        )
+        self._downconverter = DigitalDownconverter(channel_bandwidth_hz=channel_bandwidth_hz)
         self._demodulator: ChannelizedWbfmDemodulator | ChannelizedStereoWbfmDemodulator
         if mode == "stereo":
             self._demodulator = ChannelizedStereoWbfmDemodulator(
@@ -260,10 +258,7 @@ class WbfmReceiver:
         @param block The IQ sample block to process.
         @return The operation result.
         """
-        if (
-            self._last_center_hz is not None
-            and self._last_center_hz != block.center_frequency_hz
-        ):
+        if self._last_center_hz is not None and self._last_center_hz != block.center_frequency_hz:
             self.reset()
         channel_iq = self._downconverter.process(block, self.channel_frequency_hz)
         self._last_center_hz = block.center_frequency_hz
@@ -276,11 +271,7 @@ class WbfmReceiver:
             self._redsea_records = self._redsea.drain()
         if self._tmc_tracker is not None:
             groups = (
-                tuple(
-                    record.group
-                    for record in self._redsea_records
-                    if record.group is not None
-                )
+                tuple(record.group for record in self._redsea_records if record.group is not None)
                 if self._redsea is not None
                 else self.last_rds_groups
             )

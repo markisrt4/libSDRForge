@@ -42,11 +42,9 @@ class BitInspector:
 
     def process(self, bits: np.ndarray, flags: np.ndarray, time_s: float) -> None:
         self.groups.process(bits, flags)
-        for bit, valid in zip(bits, flags):
+        for bit, valid in zip(bits, flags, strict=False):
             self.word = ((self.word << 1) | int(bit)) & ((1 << 26) - 1)
-            self.valid_window = ((self.valid_window << 1) | int(valid)) & (
-                (1 << 26) - 1
-            )
+            self.valid_window = ((self.valid_window << 1) | int(valid)) & ((1 << 26) - 1)
             self.bits_seen += 1
             if self.bits_seen < 26 or self.valid_window != (1 << 26) - 1:
                 continue
@@ -67,10 +65,7 @@ class BitInspector:
 
 def run(path: Path, seconds: float) -> None:
     meta = json.loads(path.with_suffix(path.suffix + ".json").read_text())
-    if (
-        meta.get("format") != "rtl_u8_interleaved_iq"
-        or meta.get("sample_rate_hz") != 2_400_000
-    ):
+    if meta.get("format") != "rtl_u8_interleaved_iq" or meta.get("sample_rate_hz") != 2_400_000:
         raise ValueError("Expected a 2.4 MSPS unsigned 8-bit RTL IQ recording")
     center = int(meta["center_frequency_hz"])
     ddc = DigitalDownconverter()
@@ -122,7 +117,7 @@ def run(path: Path, seconds: float) -> None:
             halves = timing.process(carrier.process(extractor.process(multiplex)))
             processed += len(raw) // 2
             now = processed / 2_400_000
-            for decoder, inspector in zip(decoders, inspectors):
+            for decoder, inspector in zip(decoders, inspectors, strict=False):
                 bits, valid = decoder.process(halves)
                 inspector.process(bits, valid, now)
             if processed >= next_report:
@@ -137,7 +132,7 @@ def run(path: Path, seconds: float) -> None:
                                 "crc_blocks": sum(i.offset_counts.values()),
                                 "groups": i.groups.groups_found,
                             }
-                            for d, i in zip(decoders, inspectors)
+                            for d, i in zip(decoders, inspectors, strict=False)
                         ],
                         "carrier_offset_hz": round(carrier.frequency_offset_hz, 2),
                         "half_bit_samples": round(timing.samples_per_symbol, 5),
@@ -160,7 +155,7 @@ def run(path: Path, seconds: float) -> None:
                         "validated_groups": i.groups.groups_found,
                         "first_block_matches": i.events,
                     }
-                    for phase, (d, i) in enumerate(zip(decoders, inspectors))
+                    for phase, (d, i) in enumerate(zip(decoders, inspectors, strict=False))
                 ],
                 "timeline": snapshots,
                 "warning": "Single 26-bit CRC matches can occur by chance; repeated correctly spaced A/B/C/D blocks or full groups are stronger evidence.",

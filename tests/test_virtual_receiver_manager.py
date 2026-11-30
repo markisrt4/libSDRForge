@@ -19,9 +19,7 @@ CENTER = 104_300_000
 
 def make_block(count: int = 48_000) -> IqBlock:
     t = np.arange(count) / RATE
-    iq = 0.28 * np.exp(2j * np.pi * 100_000 * t) + 0.28 * np.exp(
-        -2j * np.pi * 300_000 * t
-    )
+    iq = 0.28 * np.exp(2j * np.pi * 100_000 * t) + 0.28 * np.exp(-2j * np.pi * 300_000 * t)
     raw = np.empty(2 * count, dtype=np.uint8)
     raw[::2] = np.clip(np.rint(127.5 + 127.5 * iq.real), 0, 255).astype(np.uint8)
     raw[1::2] = np.clip(np.rint(127.5 + 127.5 * iq.imag), 0, 255).astype(np.uint8)

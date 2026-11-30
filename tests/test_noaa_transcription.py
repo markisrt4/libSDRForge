@@ -22,9 +22,7 @@ def test_transcription_extracts_spoken_weather():
         "Temperature is 42. Relative humidity is 60 percent. "
         "Wind from the northwest at 12 miles per hour."
     )
-    pipeline = NoaaTranscriptionPipeline(
-        fake, frequency_hz=162_550_000, location="Detroit"
-    )
+    pipeline = NoaaTranscriptionPipeline(fake, frequency_hz=162_550_000, location="Detroit")
     result = pipeline.process(np.zeros(16000), 16000)
     assert result.observation.temperature_f == 42
     assert result.observation.relative_humidity_percent == 60
@@ -36,9 +34,9 @@ def test_transcription_extracts_spoken_weather():
 
 
 def test_missing_values_are_not_invented():
-    result = NoaaTranscriptionPipeline(
-        FakeRecognizer("Weather conditions are changing")
-    ).process(np.zeros(100), 16000)
+    result = NoaaTranscriptionPipeline(FakeRecognizer("Weather conditions are changing")).process(
+        np.zeros(100), 16000
+    )
     assert result.observation.temperature_f is None
     assert result.observation.wind_mph is None
 
@@ -67,9 +65,9 @@ def test_vosk_spoken_numbers_and_substitutions():
         "the current temperature in forty two degrees relative humidity "
         "and sixty percent when northwest top twelve miles per hour"
     )
-    result = NoaaTranscriptionPipeline(
-        fake, frequency_hz=162_550_000, location="Detroit"
-    ).process(np.zeros(16000), 16000)
+    result = NoaaTranscriptionPipeline(fake, frequency_hz=162_550_000, location="Detroit").process(
+        np.zeros(16000), 16000
+    )
     assert result.observation.temperature_f == 42
     assert result.observation.relative_humidity_percent == 60
     assert result.observation.wind_direction == "northwest"
@@ -77,9 +75,9 @@ def test_vosk_spoken_numbers_and_substitutions():
 
 
 def test_spoken_values_do_not_create_unspoken_measurements():
-    result = NoaaTranscriptionPipeline(
-        FakeRecognizer("temperature is forty two degrees")
-    ).process(np.zeros(100), 16000)
+    result = NoaaTranscriptionPipeline(FakeRecognizer("temperature is forty two degrees")).process(
+        np.zeros(100), 16000
+    )
     assert result.observation.temperature_f == 42
     assert result.observation.relative_humidity_percent is None
     assert result.observation.wind_mph is None

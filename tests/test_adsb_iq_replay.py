@@ -20,18 +20,14 @@ def test_iq_replay_to_aircraft(tmp_path, rate, chunk):
     path = tmp_path / "adsb.cu8"
     path.write_bytes(interleaved.tobytes())
     output = []
-    stats = run_iq_replay(
-        path=path, sample_rate=rate, chunk_samples=chunk, emit=output.append
-    )
+    stats = run_iq_replay(path=path, sample_rate=rate, chunk_samples=chunk, emit=output.append)
     assert stats.frames_valid == 2
     assert stats.position_fixes == 1
     metrics = json.loads(output[-1])
     assert metrics["samples_processed"] == len(iq)
     assert metrics["signal_seconds"] == pytest.approx(len(iq) / rate)
     assert metrics["processing_seconds"] > 0
-    assert metrics["samples_per_second"] == pytest.approx(
-        len(iq) / metrics["processing_seconds"]
-    )
+    assert metrics["samples_per_second"] == pytest.approx(len(iq) / metrics["processing_seconds"])
     assert metrics["utilization"] == pytest.approx(
         metrics["processing_seconds"] / metrics["signal_seconds"]
     )

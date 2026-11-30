@@ -95,9 +95,7 @@ class RdsRadioTextAssembler:
             return None
         chars: list[str | None] = [None] * 64
         conflicts = tuple(
-            sorted(
-                index for index, variants in self._segments.items() if len(variants) > 1
-            )
+            sorted(index for index, variants in self._segments.items() if len(variants) > 1)
         )
         for index, variants in self._segments.items():
             if len(variants) == 1:

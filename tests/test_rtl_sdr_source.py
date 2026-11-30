@@ -33,9 +33,7 @@ class _FakeRtlSdr:
 
     @staticmethod
     def _open(device_pointer, _index):
-        ctypes.cast(device_pointer, ctypes.POINTER(ctypes.c_void_p))[0] = (
-            ctypes.c_void_p(0x1234)
-        )
+        ctypes.cast(device_pointer, ctypes.POINTER(ctypes.c_void_p))[0] = ctypes.c_void_p(0x1234)
         return 0
 
     @staticmethod
@@ -143,9 +141,7 @@ class RtlSdrSourceTest(unittest.TestCase):
             lambda _device, _callback, _ctx, _count, _length: failure
         )
         self.library.rtlsdr_cancel_async = _Function(lambda _device: -2)
-        self.source = RtlSdrSource(
-            block_bytes=1024, library=self.library, acquisition_mode="async"
-        )
+        self.source = RtlSdrSource(block_bytes=1024, library=self.library, acquisition_mode="async")
         self.source.open()
         self.source.set_center_frequency(104_300_000)
         self.source.start()
@@ -163,9 +159,7 @@ class RtlSdrSourceTest(unittest.TestCase):
         self.assertEqual(self.source._worker_error, "librtlsdr async read failed: -5")
 
         # A reattached device can be reopened and read using synchronous mode.
-        self.source = RtlSdrSource(
-            block_bytes=1024, library=self.library, acquisition_mode="sync"
-        )
+        self.source = RtlSdrSource(block_bytes=1024, library=self.library, acquisition_mode="sync")
         self.source.open()
         self.source.set_center_frequency(104_300_000)
         self.source.start()
@@ -179,9 +173,7 @@ class RtlSdrSourceTest(unittest.TestCase):
         self.source.open()
         self.source.set_center_frequency(104_300_000)
         self.source.start()
-        self.library.rtlsdr_read_sync = _Function(
-            lambda _device, _buffer, _length, _read: -5
-        )
+        self.library.rtlsdr_read_sync = _Function(lambda _device, _buffer, _length, _read: -5)
 
         with self.assertRaisesRegex(RuntimeError, "read IQ: error -5"):
             self.source.read_iq()

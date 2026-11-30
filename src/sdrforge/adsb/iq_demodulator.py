@@ -12,9 +12,7 @@ _PULSES = (0.0, 1.0, 3.5, 4.5)
 _GAPS = (2.0, 2.5, 5.5, 6.5)
 
 
-def _energy(
-    power: np.ndarray, sample_rate: float, start_us: float, width_us: float
-) -> np.ndarray:
+def _energy(power: np.ndarray, sample_rate: float, start_us: float, width_us: float) -> np.ndarray:
     """Window mean sampled at arbitrary fractional microsecond offsets."""
     n = max(1, round(width_us * sample_rate / 1e6))
     start = round(start_us * sample_rate / 1e6)
@@ -66,9 +64,7 @@ def demodulate_frames(
     low = np.stack([at(t + 0.25) for t in _GAPS])
     peak = np.min(high, axis=0)
     floor = np.max(low, axis=0)
-    candidates = np.flatnonzero(
-        (peak > threshold * np.maximum(floor, 1e-12)) & (peak > 1e-8)
-    )
+    candidates = np.flatnonzero((peak > threshold * np.maximum(floor, 1e-12)) & (peak > 1e-8))
     frames: list[bytes] = []
     skip_until = 0
     for candidate in candidates:
@@ -87,9 +83,7 @@ def demodulate_frames(
             late = np.interp(bit_centers + 0.5 * samples_per_us, positions, power)
         bits = early > late
         # Avoid guessing bits with no meaningful energy.
-        if np.any(
-            np.maximum(early, late) < peak[np.searchsorted(centers, start)] * 0.15
-        ):
+        if np.any(np.maximum(early, late) < peak[np.searchsorted(centers, start)] * 0.15):
             continue
         raw = np.packbits(bits.astype(np.uint8)).tobytes()
         if raw[0] >> 3 == 17:

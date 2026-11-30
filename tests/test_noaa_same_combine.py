@@ -49,9 +49,7 @@ def test_rejects_insufficient_repetitions():
 
 def test_rejects_bad_weights():
     with pytest.raises(ValueError):
-        combine_same_bursts(
-            [b"A"] * 3, confidences=(np.ones(8), np.ones(8), np.full(8, np.nan))
-        )
+        combine_same_bursts([b"A"] * 3, confidences=(np.ones(8), np.ones(8), np.full(8, np.nan)))
 
 
 def test_corrupt_repetitions_not_complete():

@@ -37,9 +37,7 @@ class PresetManager:
         """
         return self.repository.load(owner_id)[0]
 
-    def list_presets(
-        self, owner_id: str, collection_id: str | None = None
-    ) -> list[RadioPreset]:
+    def list_presets(self, owner_id: str, collection_id: str | None = None) -> list[RadioPreset]:
         """!
         @brief Return the available presets.
 
@@ -50,9 +48,7 @@ class PresetManager:
         """
         presets = self.repository.load(owner_id)[1]
         return (
-            [p for p in presets if p.collection_id == collection_id]
-            if collection_id
-            else presets
+            [p for p in presets if p.collection_id == collection_id] if collection_id else presets
         )
 
     def add_collection(self, owner_id: str, name: str) -> PresetCollection:
@@ -151,13 +147,9 @@ class PresetManager:
             updated = replace(
                 existing,
                 name=existing.name if name is None else name,
-                frequency_hz=existing.frequency_hz
-                if frequency_hz is None
-                else frequency_hz,
+                frequency_hz=existing.frequency_hz if frequency_hz is None else frequency_hz,
                 modulation=existing.modulation if modulation is None else modulation,
-                bandwidth_hz=existing.bandwidth_hz
-                if bandwidth_hz is None
-                else bandwidth_hz,
+                bandwidth_hz=existing.bandwidth_hz if bandwidth_hz is None else bandwidth_hz,
                 collection_id=target_collection,
             )
             presets[index] = updated
@@ -165,9 +157,7 @@ class PresetManager:
             return updated
         raise KeyError("preset not found")
 
-    def rename_collection(
-        self, owner_id: str, collection_id: str, name: str
-    ) -> PresetCollection:
+    def rename_collection(self, owner_id: str, collection_id: str, name: str) -> PresetCollection:
         """!
         @brief Rename collection.
 
@@ -205,12 +195,8 @@ class PresetManager:
         collections, presets = self.repository.load(owner_id)
         if not any(item.id == collection_id for item in collections):
             return False
-        if not delete_presets and any(
-            item.collection_id == collection_id for item in presets
-        ):
-            raise ValueError(
-                "collection contains presets; set delete_presets=True to delete them"
-            )
+        if not delete_presets and any(item.collection_id == collection_id for item in presets):
+            raise ValueError("collection contains presets; set delete_presets=True to delete them")
         self.repository.save(
             owner_id,
             [item for item in collections if item.id != collection_id],

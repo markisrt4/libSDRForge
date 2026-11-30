@@ -27,9 +27,7 @@ class VoskOfflineRecognizer:
         try:
             import vosk
         except ImportError as exc:
-            raise RuntimeError(
-                "Vosk is not installed; install the optional vosk package"
-            ) from exc
+            raise RuntimeError("Vosk is not installed; install the optional vosk package") from exc
         self._vosk = vosk
         self._model = vosk.Model(str(path))
 

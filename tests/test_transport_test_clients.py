@@ -64,9 +64,9 @@ def test_rest_client_request() -> None:
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        assert client.request(
-            f"http://127.0.0.1:{server.server_port}", "/v1/health"
-        ) == {"status": "ok"}
+        assert client.request(f"http://127.0.0.1:{server.server_port}", "/v1/health") == {
+            "status": "ok"
+        }
     finally:
         server.shutdown()
         server.server_close()

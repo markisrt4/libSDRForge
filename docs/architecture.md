@@ -20,6 +20,13 @@ flowchart LR
     RDS --> App
 ```
 
+<div class="forge-diagram-legend">
+
+**Legend:** Arrows indicate IQ, decoded audio, metadata, or processing flow between components.
+
+</div>
+
+
 | Area | Ownership |
 | --- | --- |
 | `interfaces/`, `models/` | Source and receiver contracts, typed IQ/PCM and receiver data. |

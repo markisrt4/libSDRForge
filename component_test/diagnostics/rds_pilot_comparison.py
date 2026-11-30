@@ -40,7 +40,7 @@ class Decoder:
         else:
             samples = (samples * self.rotation).astype(np.complex64)
         halves = self.timing.process(samples)
-        for decoder, blocks in zip(self.biphases, self.blocks):
+        for decoder, blocks in zip(self.biphases, self.blocks, strict=False):
             bits, valid = decoder.process(halves)
             blocks.process(bits, valid)
 
@@ -56,18 +56,13 @@ class Decoder:
 
 def run(path: Path, seconds: float) -> None:
     meta = json.loads(path.with_suffix(path.suffix + ".json").read_text())
-    if (
-        meta.get("format") != "rtl_u8_interleaved_iq"
-        or meta.get("sample_rate_hz") != 2_400_000
-    ):
+    if meta.get("format") != "rtl_u8_interleaved_iq" or meta.get("sample_rate_hz") != 2_400_000:
         raise ValueError("Expected 2.4 MSPS unsigned 8-bit RTL IQ")
     center = int(meta["center_frequency_hz"])
     ddc = DigitalDownconverter()
     fm = FmMultiplexDiscriminator()
     extractor = RdsSubcarrierExtractor()
-    pilot_sos = signal.butter(
-        4, [18700, 19300], btype="bandpass", fs=RATE, output="sos"
-    )
+    pilot_sos = signal.butter(4, [18700, 19300], btype="bandpass", fs=RATE, output="sos")
     pilot_state = np.zeros((len(pilot_sos), 2))
     smooth_state = np.zeros(1, dtype=np.complex128)
     sample_index = 0
@@ -126,7 +121,7 @@ def run(path: Path, seconds: float) -> None:
             processed += len(raw) // 2
     results = [
         dict(phase_degrees=round(float(np.degrees(angle)), 1), **c.result())
-        for angle, c in zip(angles, candidates)
+        for angle, c in zip(angles, candidates, strict=False)
     ]
     results.sort(
         key=lambda r: (

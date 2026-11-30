@@ -35,8 +35,7 @@ def evaluate(raw: bytes) -> dict:
     pairs = data[: len(data) // 2 * 2].reshape(-1, 2)
     clip = float(np.mean(np.any((pairs <= 1) | (pairs >= 254), axis=1)))
     iq = (
-        (pairs[:, 0].astype(np.float32) - 127.5)
-        + 1j * (pairs[:, 1].astype(np.float32) - 127.5)
+        (pairs[:, 0].astype(np.float32) - 127.5) + 1j * (pairs[:, 1].astype(np.float32) - 127.5)
     ) / 128
     bins = np.zeros(NFFT, dtype=np.float64)
     count = 0
@@ -135,9 +134,7 @@ def main() -> None:
         source.open()
         source.set_gain(args.gain)
         for index, center in enumerate(centers, 1):
-            print(
-                f"Scanning {index}/{len(centers)}: {center / 1e6:.3f} MHz", flush=True
-            )
+            print(f"Scanning {index}/{len(centers)}: {center / 1e6:.3f} MHz", flush=True)
             try:
                 results.append(scan(source, center, args.dwell, args.settle))
             except Exception as exc:  # noqa: BLE001 - isolate failed scan points and USB disconnects

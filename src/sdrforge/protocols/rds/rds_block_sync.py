@@ -242,9 +242,7 @@ class RdsBlockSynchronizer:
                     self._locked_pi = None
                     self._misses = 0
                     # Scan the missed region for a new strict alignment.
-                    cursor = max(
-                        0, cursor - (self.max_missed_groups - 1) * GROUP_BITS + 1
-                    )
+                    cursor = max(0, cursor - (self.max_missed_groups - 1) * GROUP_BITS + 1)
                 else:
                     cursor += GROUP_BITS
             else:

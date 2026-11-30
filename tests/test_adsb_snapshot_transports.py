@@ -72,15 +72,11 @@ def test_zmq_snapshot_delivery() -> None:
     publisher = Mock()
     publisher.publish.return_value = True
     stream = TelemetryStream(publisher_factory=lambda: publisher)
-    snapshot = AdsbSnapshotPublisher("test").capture(
-        AdsbIqAcquisition(), now=1.0, running=True
-    )
+    snapshot = AdsbSnapshotPublisher("test").capture(AdsbIqAcquisition(), now=1.0, running=True)
     stream.start()
     try:
         assert stream.submit_adsb(snapshot)
     finally:
         stream.stop()
-    publisher.publish.assert_called_once_with(
-        "adsb.snapshot", snapshot_payload(snapshot)
-    )
+    publisher.publish.assert_called_once_with("adsb.snapshot", snapshot_payload(snapshot))
     publisher.close.assert_called_once()

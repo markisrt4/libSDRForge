@@ -64,9 +64,7 @@ class SpectrumZmqBridge:
         self._stop.clear()
         self._ready.clear()
         self._startup_error = None
-        self._thread = Thread(
-            target=self._run, name="sdrforge-spectrum-zmq", daemon=True
-        )
+        self._thread = Thread(target=self._run, name="sdrforge-spectrum-zmq", daemon=True)
         self._thread.start()
         if not self._ready.wait(timeout=5):
             self.stop()

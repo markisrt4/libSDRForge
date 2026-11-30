@@ -66,12 +66,8 @@ class MessageCandidate:
             "pi": f"0x{self.pi:04X}",
             "continuity_index": self.continuity_index,
             "first_event_code_raw": self.first.event_code if self.first else None,
-            "first_location_code_raw": self.first.location_code_raw
-            if self.first
-            else None,
-            "continuation_payloads": [
-                item.continuation_payload for item in self.continuations
-            ],
+            "first_location_code_raw": self.first.location_code_raw if self.first else None,
+            "continuation_payloads": [item.continuation_payload for item in self.continuations],
             "first_repetitions": self.first_repetitions,
             "continuation_repetitions": self.continuation_repetitions,
             "ambiguous": self.ambiguous,
@@ -190,9 +186,7 @@ class AlertCCandidateTracker:
             return
         if active is None:
             self.orphan_continuations += 1
-            candidate = MessageCandidate(
-                message.pi, message.continuity_index, last_seen=now
-            )
+            candidate = MessageCandidate(message.pi, message.continuity_index, last_seen=now)
             self._append_candidate(candidate)
             self._active[key] = candidate
             active = candidate
@@ -202,9 +196,7 @@ class AlertCCandidateTracker:
             message.second_group,
             message.continuation_payload,
         )
-        active.continuation_counts[identity] = (
-            active.continuation_counts.get(identity, 0) + 1
-        )
+        active.continuation_counts[identity] = active.continuation_counts.get(identity, 0) + 1
         if any(
             item.continuation_payload == message.continuation_payload
             and item.second_group == message.second_group
@@ -231,10 +223,7 @@ class AlertCCandidateTracker:
                 active.next_sequence = (
                     message.group_sequence - 1 if message.group_sequence > 0 else None
                 )
-        elif (
-            active.expected_groups is None
-            or message.group_sequence != active.next_sequence
-        ):
+        elif active.expected_groups is None or message.group_sequence != active.next_sequence:
             active.sequence_error = True
         else:
             active.next_sequence = (
@@ -246,8 +235,7 @@ class AlertCCandidateTracker:
         if active.sequence_error:
             active.status = "sequence_conflict_unverified"
         elif (
-            message.group_sequence == 0
-            and active.expected_groups == len(active.continuations) + 1
+            message.group_sequence == 0 and active.expected_groups == len(active.continuations) + 1
         ):
             active.status = "structurally_complete_unverified"
 
@@ -273,8 +261,7 @@ class AlertCCandidateTracker:
             "expired_candidates": self.expired_candidates,
             "complete_verified": 0,
             "structurally_complete_unverified": sum(
-                item.status == "structurally_complete_unverified"
-                for item in self._candidates
+                item.status == "structurally_complete_unverified" for item in self._candidates
             ),
             "candidates": [item.as_dict() for item in self._candidates],
             "warning": "Candidates are not confirmed incidents. Sequence termination, event tables and encrypted locations remain unresolved.",

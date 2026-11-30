@@ -15,6 +15,7 @@ import threading
 import time
 from typing import Any
 
+from sdrforge.adapters.rtl_sdr_abi import configure_library
 from sdrforge.interfaces.sdr_source_if import SdrSourceIf
 from sdrforge.models.iq import IqBlock, SdrCapabilities
 
@@ -84,12 +85,8 @@ class RtlSdrSource(SdrSourceIf):
                 raise ValueError("TERMUX_USB_FD must be an integer") from exc
         if usb_fd is not None and usb_fd < 0:
             raise ValueError("usb_fd must be non-negative")
-        if device_serial is not None and (
-            not device_serial.strip() or usb_fd is not None
-        ):
-            raise ValueError(
-                "device_serial must be nonempty and cannot be combined with usb_fd"
-            )
+        if device_serial is not None and (not device_serial.strip() or usb_fd is not None):
+            raise ValueError("device_serial must be nonempty and cannot be combined with usb_fd")
         self._device_serial = device_serial
         self._usb_fd = usb_fd
         self._device_index = device_index
@@ -122,9 +119,7 @@ class RtlSdrSource(SdrSourceIf):
         if self._usb_fd is not None:
             opener = getattr(library, "rtlsdr_open_fd", None)
             if not callable(opener):
-                raise RuntimeError(
-                    "librtlsdr lacks rtlsdr_open_fd; build the Termux USB-FD patch"
-                )
+                raise RuntimeError("librtlsdr lacks rtlsdr_open_fd; build the Termux USB-FD patch")
             result = opener(ctypes.byref(device), self._usb_fd)
         else:
             index = self._device_index
@@ -212,9 +207,7 @@ class RtlSdrSource(SdrSourceIf):
             stop_error = exc
         # Never close a device while its callback thread may still be using it.
         if self._worker is not None and self._worker.is_alive():
-            raise RuntimeError(
-                "cannot close RTL-SDR while async reader is active"
-            ) from stop_error
+            raise RuntimeError("cannot close RTL-SDR while async reader is active") from stop_error
         assert self._library is not None
         device = self._device
         self._device = ctypes.c_void_p()
@@ -268,9 +261,7 @@ class RtlSdrSource(SdrSourceIf):
         device, library = self._require_device()
         if not self.MIN_FREQUENCY_HZ <= frequency_hz <= self.MAX_FREQUENCY_HZ:
             raise ValueError(f"center frequency outside RTL-SDR range: {frequency_hz}")
-        self._check(
-            library.rtlsdr_set_center_freq(device, frequency_hz), "set center frequency"
-        )
+        self._check(library.rtlsdr_set_center_freq(device, frequency_hz), "set center frequency")
         self._center_frequency_hz = frequency_hz
 
     def get_center_frequency(self) -> int:
@@ -292,9 +283,7 @@ class RtlSdrSource(SdrSourceIf):
         device, library = self._require_device()
         if sample_rate_hz <= 0:
             raise ValueError("sample_rate_hz must be positive")
-        self._check(
-            library.rtlsdr_set_sample_rate(device, sample_rate_hz), "set sample rate"
-        )
+        self._check(library.rtlsdr_set_sample_rate(device, sample_rate_hz), "set sample rate")
         self._sample_rate_hz = sample_rate_hz
 
     def get_sample_rate(self) -> int:
@@ -315,17 +304,13 @@ class RtlSdrSource(SdrSourceIf):
         """
         device, library = self._require_device()
         if gain_db is None:
-            self._check(
-                library.rtlsdr_set_tuner_gain_mode(device, 0), "enable automatic gain"
-            )
+            self._check(library.rtlsdr_set_tuner_gain_mode(device, 0), "enable automatic gain")
             self._gain_db = None
             return
 
         self._check(library.rtlsdr_set_tuner_gain_mode(device, 1), "enable manual gain")
         gain_tenths_db = round(gain_db * 10.0)
-        self._check(
-            library.rtlsdr_set_tuner_gain(device, gain_tenths_db), "set tuner gain"
-        )
+        self._check(library.rtlsdr_set_tuner_gain(device, gain_tenths_db), "set tuner gain")
         self._gain_db = gain_db
 
     def get_hardware_configuration(self) -> dict[str, int | float | None]:
@@ -443,9 +428,7 @@ class RtlSdrSource(SdrSourceIf):
             assert self._library is not None
             result = self._library.rtlsdr_cancel_async(self._device)
             if result < 0:
-                cancel_error = RuntimeError(
-                    f"librtlsdr failed to cancel async IQ: error {result}"
-                )
+                cancel_error = RuntimeError(f"librtlsdr failed to cancel async IQ: error {result}")
         worker.join(timeout=5.0)
         if worker.is_alive():
             raise RuntimeError(
@@ -472,8 +455,7 @@ class RtlSdrSource(SdrSourceIf):
             "queue_capacity_blocks": self._queue.maxsize,
             "queue_utilization": round(self._queue.qsize() / self._queue.maxsize, 4),
             "received_iq_samples": self._received_blocks * (self._block_bytes // 2),
-            "dropped_iq_samples_estimate": self._dropped_blocks
-            * (self._block_bytes // 2),
+            "dropped_iq_samples_estimate": self._dropped_blocks * (self._block_bytes // 2),
             "queue_high_water": self._queue_high_water,
             "callback_gap_max_ms": round(self._callback_gap_max_ns / 1e6, 3),
             "callback_gap_over_2x": self._callback_gap_over_2x,
@@ -484,8 +466,7 @@ class RtlSdrSource(SdrSourceIf):
 
     def _use_async(self, library: Any) -> bool:
         available = all(
-            hasattr(library, name)
-            for name in ("rtlsdr_read_async", "rtlsdr_cancel_async")
+            hasattr(library, name) for name in ("rtlsdr_read_async", "rtlsdr_cancel_async")
         )
         if self._acquisition_mode == "async" and not available:
             raise RuntimeError("librtlsdr async API unavailable")
@@ -549,9 +530,7 @@ class RtlSdrSource(SdrSourceIf):
         """
         device, library = self._require_device()
         if not self._running:
-            raise RuntimeError(
-                self._worker_error or "RTL-SDR acquisition has not been started"
-            )
+            raise RuntimeError(self._worker_error or "RTL-SDR acquisition has not been started")
         if self._center_frequency_hz <= 0:
             raise RuntimeError("RTL-SDR center frequency has not been configured")
 
@@ -563,7 +542,7 @@ class RtlSdrSource(SdrSourceIf):
                     if not self._running:
                         raise RuntimeError(
                             self._worker_error or "RTL-SDR acquisition stopped"
-                        )
+                        ) from None
 
         buffer = (ctypes.c_ubyte * self._block_bytes)()
         bytes_read = ctypes.c_int()
@@ -582,9 +561,7 @@ class RtlSdrSource(SdrSourceIf):
         if bytes_read.value <= 0:
             raise RuntimeError("librtlsdr returned an empty IQ block")
         if bytes_read.value % 2:
-            raise RuntimeError(
-                f"librtlsdr returned incomplete IQ pair: {bytes_read.value} bytes"
-            )
+            raise RuntimeError(f"librtlsdr returned incomplete IQ pair: {bytes_read.value} bytes")
 
         return IqBlock(
             samples=bytes(buffer[: bytes_read.value]),
@@ -605,9 +582,7 @@ class RtlSdrSource(SdrSourceIf):
 
     @staticmethod
     def _load_library() -> ctypes.CDLL:
-        name = os.environ.get("SDRFORGE_RTLSDR_LIBRARY") or ctypes.util.find_library(
-            "rtlsdr"
-        )
+        name = os.environ.get("SDRFORGE_RTLSDR_LIBRARY") or ctypes.util.find_library("rtlsdr")
         if not name:
             prefix = os.environ.get("PREFIX")
             if prefix and os.path.isfile(os.path.join(prefix, "lib", "librtlsdr.so")):
@@ -621,79 +596,4 @@ class RtlSdrSource(SdrSourceIf):
 
     @staticmethod
     def _configure_library(library: Any) -> None:
-        """Declare the librtlsdr ABI when using a real ctypes library."""
-        functions = (
-            "rtlsdr_open",
-            "rtlsdr_close",
-            "rtlsdr_set_center_freq",
-            "rtlsdr_set_sample_rate",
-            "rtlsdr_set_tuner_gain_mode",
-            "rtlsdr_set_tuner_gain",
-            "rtlsdr_reset_buffer",
-            "rtlsdr_read_sync",
-        )
-        for name in functions:
-            if not hasattr(library, name):
-                raise RuntimeError(f"librtlsdr is missing required symbol {name}")
-
-        if isinstance(library, ctypes.CDLL) and hasattr(library, "rtlsdr_read_async"):
-            library.rtlsdr_read_async.argtypes = [
-                ctypes.c_void_p,
-                ctypes.c_void_p,
-                ctypes.c_void_p,
-                ctypes.c_uint32,
-                ctypes.c_uint32,
-            ]
-            library.rtlsdr_read_async.restype = ctypes.c_int
-            library.rtlsdr_cancel_async.argtypes = [ctypes.c_void_p]
-            library.rtlsdr_cancel_async.restype = ctypes.c_int
-
-        if isinstance(library, ctypes.CDLL) and hasattr(library, "rtlsdr_set_agc_mode"):
-            library.rtlsdr_set_agc_mode.argtypes = [ctypes.c_void_p, ctypes.c_int]
-            library.rtlsdr_set_agc_mode.restype = ctypes.c_int
-
-        if isinstance(library, ctypes.CDLL):
-            for name in (
-                "rtlsdr_get_center_freq",
-                "rtlsdr_get_sample_rate",
-                "rtlsdr_get_tuner_gain",
-            ):
-                fn = getattr(library, name, None)
-                if fn is not None:
-                    fn.argtypes = [ctypes.c_void_p]
-                    fn.restype = ctypes.c_int
-
-        # Test doubles are normal Python callables and do not need ctypes metadata.
-        if not isinstance(library, ctypes.CDLL):
-            return
-
-        library.rtlsdr_open.argtypes = [
-            ctypes.POINTER(ctypes.c_void_p),
-            ctypes.c_uint32,
-        ]
-        library.rtlsdr_open.restype = ctypes.c_int
-        if hasattr(library, "rtlsdr_open_fd"):
-            library.rtlsdr_open_fd.argtypes = [
-                ctypes.POINTER(ctypes.c_void_p),
-                ctypes.c_int,
-            ]
-            library.rtlsdr_open_fd.restype = ctypes.c_int
-        library.rtlsdr_close.argtypes = [ctypes.c_void_p]
-        library.rtlsdr_close.restype = ctypes.c_int
-        library.rtlsdr_set_center_freq.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-        library.rtlsdr_set_center_freq.restype = ctypes.c_int
-        library.rtlsdr_set_sample_rate.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
-        library.rtlsdr_set_sample_rate.restype = ctypes.c_int
-        library.rtlsdr_set_tuner_gain_mode.argtypes = [ctypes.c_void_p, ctypes.c_int]
-        library.rtlsdr_set_tuner_gain_mode.restype = ctypes.c_int
-        library.rtlsdr_set_tuner_gain.argtypes = [ctypes.c_void_p, ctypes.c_int]
-        library.rtlsdr_set_tuner_gain.restype = ctypes.c_int
-        library.rtlsdr_reset_buffer.argtypes = [ctypes.c_void_p]
-        library.rtlsdr_reset_buffer.restype = ctypes.c_int
-        library.rtlsdr_read_sync.argtypes = [
-            ctypes.c_void_p,
-            ctypes.c_void_p,
-            ctypes.c_int,
-            ctypes.POINTER(ctypes.c_int),
-        ]
-        library.rtlsdr_read_sync.restype = ctypes.c_int
+        configure_library(library)

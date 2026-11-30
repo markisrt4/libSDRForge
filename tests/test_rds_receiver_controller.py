@@ -17,9 +17,7 @@ class RdsReceiverControllerTest(unittest.TestCase):
         self.assertEqual(receiver.process_iq(np.array([], dtype=np.complex64)), [])
         self.assertEqual(receiver.status.groups_found, 0)
         self.assertIsNone(receiver.status.metadata.pi)
-        self.assertAlmostEqual(
-            receiver.status.half_bit_samples_per_symbol, 12_000 / 2375
-        )
+        self.assertAlmostEqual(receiver.status.half_bit_samples_per_symbol, 12_000 / 2375)
 
     def test_group_metadata_and_reset_with_stubbed_physical_stages(self):
         """Exercise real bit/group/metadata stages while isolating RF locking.

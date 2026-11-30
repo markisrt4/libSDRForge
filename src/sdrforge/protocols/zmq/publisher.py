@@ -66,9 +66,7 @@ class ZmqTelemetryPublisher:
         message = (
             topic.encode("ascii")
             + b" "
-            + json.dumps(envelope, allow_nan=False, separators=(",", ":")).encode(
-                "utf-8"
-            )
+            + json.dumps(envelope, allow_nan=False, separators=(",", ":")).encode("utf-8")
         )
         try:
             if self._zmq is None:

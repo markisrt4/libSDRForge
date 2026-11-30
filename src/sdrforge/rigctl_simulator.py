@@ -18,9 +18,7 @@ def main() -> None:
     """!
     @brief Run the command-line entry point.
     """
-    parser = argparse.ArgumentParser(
-        description="Simulated libSDRForge RigCTL receiver"
-    )
+    parser = argparse.ArgumentParser(description="Simulated libSDRForge RigCTL receiver")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=4532)
     parser.add_argument("--frequency", type=int, default=104_300_000)

@@ -91,9 +91,7 @@ def record(
                 samples = np.clip(pcm, -1.0, 1.0)
                 if samples.size:
                     audio_peak = max(audio_peak, float(np.max(np.abs(samples))))
-                    audio_sum_squares += float(
-                        np.sum(np.square(samples.astype(np.float64)))
-                    )
+                    audio_sum_squares += float(np.sum(np.square(samples.astype(np.float64))))
                 wav.writeframesraw((samples * 32767).astype("<i2").tobytes())
                 frames_written += len(samples)
                 now = time.monotonic()
@@ -126,13 +124,9 @@ def record(
         f"rms={(audio_sum_squares / max(1, frames_written * channels)) ** 0.5:.4f}"
     )
     if abs(rf_seconds - audio_seconds) > max(0.1, audio_seconds * 0.02):
-        print(
-            "WARNING: RF and PCM durations disagree; investigate DSP sample-rate conversion"
-        )
+        print("WARNING: RF and PCM durations disagree; investigate DSP sample-rate conversion")
     if elapsed > rf_seconds * 1.25:
-        print(
-            "WARNING: capture/decoding ran slower than real time; live playback may underrun"
-        )
+        print("WARNING: capture/decoding ran slower than real time; live playback may underrun")
     print(f"Acquisition: {source.get_acquisition_stats()}")
     status = receiver.rds_status
     if status is not None:
@@ -150,9 +144,7 @@ def main() -> None:
     parser.add_argument("--mono", action="store_true")
     parser.add_argument("--rds", action="store_true")
     parser.add_argument("--device-index", type=int, default=0)
-    parser.add_argument(
-        "--acquisition-mode", choices=("auto", "sync", "async"), default="auto"
-    )
+    parser.add_argument("--acquisition-mode", choices=("auto", "sync", "async"), default="auto")
     args = parser.parse_args()
     record(
         frequency_hz=round(args.frequency * 1_000_000),

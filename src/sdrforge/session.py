@@ -91,13 +91,11 @@ class RadioSession:
         self.source = source if source is not None else RtlSdrSource()
         self.iq_observer = iq_observer
         self.observer_errors = 0
-        self.receiver: WbfmReceiver | AmMonoDemodulator | NbfmMonoDemodulator = (
-            WbfmReceiver(
-                channel_frequency_hz=frequency_hz,
-                mode=mode,
-                rds_enabled=rds_enabled,
-                channel_bandwidth_hz=self._channel_bandwidth_hz,
-            )
+        self.receiver: WbfmReceiver | AmMonoDemodulator | NbfmMonoDemodulator = WbfmReceiver(
+            channel_frequency_hz=frequency_hz,
+            mode=mode,
+            rds_enabled=rds_enabled,
+            channel_bandwidth_hz=self._channel_bandwidth_hz,
         )
         self.performance = DspPerformanceMonitor()
         self._started = False
@@ -228,9 +226,7 @@ class RadioSession:
             self.receiver = (
                 AmMonoDemodulator(channel_bandwidth_hz=self._channel_bandwidth_hz)
                 if self._demodulation == "AM"
-                else NbfmMonoDemodulator(
-                    channel_bandwidth_hz=self._channel_bandwidth_hz
-                )
+                else NbfmMonoDemodulator(channel_bandwidth_hz=self._channel_bandwidth_hz)
             )
             self.receiver.channel_frequency_hz = self.frequency_hz
 
@@ -257,13 +253,11 @@ class RadioSession:
         if (canonical, bandwidth) == (self._demodulation, self._channel_bandwidth_hz):
             return
         if canonical == "WFM":
-            receiver: WbfmReceiver | AmMonoDemodulator | NbfmMonoDemodulator = (
-                WbfmReceiver(
-                    channel_frequency_hz=self.frequency_hz,
-                    mode=self._receiver_mode,
-                    rds_enabled=self._rds_enabled,
-                    channel_bandwidth_hz=bandwidth,
-                )
+            receiver: WbfmReceiver | AmMonoDemodulator | NbfmMonoDemodulator = WbfmReceiver(
+                channel_frequency_hz=self.frequency_hz,
+                mode=self._receiver_mode,
+                rds_enabled=self._rds_enabled,
+                channel_bandwidth_hz=bandwidth,
             )
         elif canonical == "AM":
             receiver = AmMonoDemodulator(channel_bandwidth_hz=bandwidth)
@@ -282,10 +276,7 @@ class RadioSession:
         self._last_dropped_blocks = None
 
     def _channel_fits(self, frequency_hz: int, bandwidth_hz: int) -> bool:
-        return (
-            abs(frequency_hz - self.acquisition_frequency_hz) + bandwidth_hz / 2
-            < 1_200_000
-        )
+        return abs(frequency_hz - self.acquisition_frequency_hz) + bandwidth_hz / 2 < 1_200_000
 
     def retune(self, frequency_hz: int) -> None:
         """!
@@ -317,9 +308,7 @@ class RadioSession:
             self.receiver = (
                 AmMonoDemodulator(channel_bandwidth_hz=self._channel_bandwidth_hz)
                 if self._demodulation == "AM"
-                else NbfmMonoDemodulator(
-                    channel_bandwidth_hz=self._channel_bandwidth_hz
-                )
+                else NbfmMonoDemodulator(channel_bandwidth_hz=self._channel_bandwidth_hz)
             )
             self.receiver.channel_frequency_hz = self.frequency_hz
         self._last_timestamp_ns = None
@@ -336,10 +325,7 @@ class RadioSession:
             raise ValueError("acquisition center must be positive")
         if not self._started or center_hz == self.acquisition_frequency_hz:
             return False
-        if (
-            abs(self.frequency_hz - center_hz) + self._channel_bandwidth_hz / 2
-            >= 1_200_000
-        ):
+        if abs(self.frequency_hz - center_hz) + self._channel_bandwidth_hz / 2 >= 1_200_000:
             self.retune(center_hz)
         if self.acquisition_frequency_hz != center_hz:
             self.source.set_center_frequency(center_hz)
@@ -460,15 +446,11 @@ class RadioSession:
                     dsp_seconds=time.perf_counter() - started,
                 )
             self._last_timestamp_ns = block.timestamp_ns
-            self._last_duration_ns = round(
-                len(block.samples) * 1_000_000_000 / (2 * 2_400_000)
-            )
+            self._last_duration_ns = round(len(block.samples) * 1_000_000_000 / (2 * 2_400_000))
             self._last_dropped_blocks = dropped
             self._blocks += 1
             self._samples += len(block.samples) // 2
-            return RadioFrame(
-                audio=audio, rds=getattr(self.receiver, "rds_status", None)
-            )
+            return RadioFrame(audio=audio, rds=getattr(self.receiver, "rds_status", None))
         except Exception as exc:
             self._last_error = str(exc)
             self._reset_receiver()

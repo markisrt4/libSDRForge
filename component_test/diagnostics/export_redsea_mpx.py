@@ -31,20 +31,14 @@ def export(
     amplitude: float,
     channel_bandwidth_hz: int = 180_000,
 ) -> None:
-    metadata = json.loads(
-        input_path.with_suffix(input_path.suffix + ".json").read_text()
-    )
+    metadata = json.loads(input_path.with_suffix(input_path.suffix + ".json").read_text())
     if (
         metadata.get("format") != "rtl_u8_interleaved_iq"
         or metadata.get("sample_rate_hz") != RF_RATE
     ):
-        raise ValueError(
-            "expected 2.4 MSPS unsigned interleaved RTL IQ and sidecar JSON"
-        )
+        raise ValueError("expected 2.4 MSPS unsigned interleaved RTL IQ and sidecar JSON")
     if metadata.get("gaps"):
-        raise ValueError(
-            "recording contains IQ gaps; use a gap-free capture for comparison"
-        )
+        raise ValueError("recording contains IQ gaps; use a gap-free capture for comparison")
     if not 0 < channel_bandwidth_hz < MPX_RATE:
         raise ValueError("channel bandwidth must be between 0 and 240000 Hz")
     if not 0 < amplitude <= 1:

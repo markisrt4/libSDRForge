@@ -90,9 +90,7 @@ class NbfmMonoDemodulator:
         if block.sample_rate_hz != self.sample_rate_hz or len(block.samples) % 2:
             raise ValueError("Unexpected IQ rate or incomplete IQ sample")
         raw = np.frombuffer(block.samples, dtype=np.uint8).astype(np.float32)
-        samples = (((raw[::2] - 127.5) + 1j * (raw[1::2] - 127.5)) / 127.5).astype(
-            np.complex64
-        )
+        samples = (((raw[::2] - 127.5) + 1j * (raw[1::2] - 127.5)) / 127.5).astype(np.complex64)
         frequency = self.channel_frequency_hz or block.center_frequency_hz
         offset = frequency - block.center_frequency_hz
         if abs(offset) + self.channel_bandwidth_hz / 2 >= self.sample_rate_hz / 2:
@@ -116,9 +114,7 @@ class NbfmMonoDemodulator:
         self._previous_iq = complex(samples[-1])
         phase = np.angle(samples * np.conj(previous))
         audio = phase * (self.audio_rate_hz / (2 * np.pi * self.deviation_hz))
-        audio, self._audio_state = signal.sosfilt(
-            self._audio_sos, audio, zi=self._audio_state
-        )
+        audio, self._audio_state = signal.sosfilt(self._audio_sos, audio, zi=self._audio_state)
         audio, self._deemphasis_state = signal.lfilter(
             self._deemphasis_b, self._deemphasis_a, audio, zi=self._deemphasis_state
         )

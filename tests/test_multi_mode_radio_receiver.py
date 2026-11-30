@@ -22,18 +22,12 @@ def mixed_capture(count: int = 120_000) -> IqBlock:
     wfm_phase = (
         2
         * np.pi
-        * (
-            -700_000 * t
-            + 15_000 / (2 * np.pi * 1_000) * (1 - np.cos(2 * np.pi * 1_000 * t))
-        )
+        * (-700_000 * t + 15_000 / (2 * np.pi * 1_000) * (1 - np.cos(2 * np.pi * 1_000 * t)))
     )
     nfm_phase = (
         2
         * np.pi
-        * (
-            700_000 * t
-            + 2_000 / (2 * np.pi * 1_500) * (1 - np.cos(2 * np.pi * 1_500 * t))
-        )
+        * (700_000 * t + 2_000 / (2 * np.pi * 1_500) * (1 - np.cos(2 * np.pi * 1_500 * t)))
     )
     am = 1 + 0.5 * np.sin(2 * np.pi * 2_000 * t)
     iq = (
@@ -82,9 +76,7 @@ class MultiModeRadioReceiverTest(unittest.TestCase):
             for name, pcm in streaming.process(chunk).items():
                 pieces[name].append(pcm)
         for name in expected:
-            np.testing.assert_allclose(
-                np.concatenate(pieces[name]), expected[name], atol=1e-5
-            )
+            np.testing.assert_allclose(np.concatenate(pieces[name]), expected[name], atol=1e-5)
 
     def test_retune_one_channel_does_not_reset_others(self) -> None:
         block = mixed_capture(48_000)

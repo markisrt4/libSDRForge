@@ -41,12 +41,8 @@ class ChannelizedAmDemodulator:
             raise ValueError("audio bandwidth must be between 0 and 10000 Hz")
         if agc_target <= 0 or agc_time_constant_s <= 0:
             raise ValueError("AGC target and time constant must be positive")
-        self._rf_sos = signal.iirdesign(
-            12_000, 23_000, 1, 65, fs=input_rate_hz, output="sos"
-        )
-        self._audio_sos = signal.butter(
-            5, audio_bandwidth_hz, fs=audio_rate_hz, output="sos"
-        )
+        self._rf_sos = signal.iirdesign(12_000, 23_000, 1, 65, fs=input_rate_hz, output="sos")
+        self._audio_sos = signal.butter(5, audio_bandwidth_hz, fs=audio_rate_hz, output="sos")
         self._dc_alpha = 1 - np.exp(-1 / (audio_rate_hz * 0.005))
         self._agc_alpha = 1 - np.exp(-1 / (audio_rate_hz * agc_time_constant_s))
         self._agc_target = agc_target
@@ -78,9 +74,7 @@ class ChannelizedAmDemodulator:
             raise ValueError("expected one-dimensional complex IQ")
         if not len(samples):
             return np.empty(0, dtype=np.float32)
-        filtered, self._rf_state = signal.sosfilt(
-            self._rf_sos, samples, zi=self._rf_state
-        )
+        filtered, self._rf_state = signal.sosfilt(self._rf_sos, samples, zi=self._rf_state)
         envelope = np.abs(filtered[self._rf_phase :: 5])
         self._rf_phase = (self._rf_phase - len(filtered)) % 5
         if not len(envelope):

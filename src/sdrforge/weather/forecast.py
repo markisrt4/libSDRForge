@@ -94,9 +94,7 @@ def extract_forecasts(
     periods: list[ForecastPeriod] = []
     for i, match in enumerate(matches):
         phrase = normalized[
-            match.end() : matches[i + 1].start()
-            if i + 1 < len(matches)
-            else len(normalized)
+            match.end() : matches[i + 1].start() if i + 1 < len(matches) else len(normalized)
         ]
         condition = next(
             (c for c in _CONDITIONS if re.search(r"\b" + re.escape(c) + r"\b", phrase)),
@@ -118,24 +116,17 @@ def extract_forecasts(
                     low_description = temp.group(0)
                 elif value is not None and -100 <= value <= 150:
                     low = value
-        probability = _PROBABILITY.search(phrase) or _PROBABILITY_TRAILING.search(
-            phrase
-        )
+        probability = _PROBABILITY.search(phrase) or _PROBABILITY_TRAILING.search(phrase)
         if probability:
             value = _number(probability.group(1))
             if value is not None and 0 <= value <= 100:
                 chance = value
         if any(
-            x is not None
-            for x in (condition, high, low, chance, high_description, low_description)
+            x is not None for x in (condition, high, low, chance, high_description, low_description)
         ):
             periods.append(
                 ForecastPeriod(
-                    period=(
-                        "sunday night"
-                        if match.group(0) == "so night"
-                        else match.group(0)
-                    ),
+                    period=("sunday night" if match.group(0) == "so night" else match.group(0)),
                     conditions=condition,
                     high_f=high,
                     low_f=low,

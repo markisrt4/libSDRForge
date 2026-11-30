@@ -31,15 +31,10 @@ def test_cycle_and_group_isolation():
     assert dedup.observe(forecast, cycle=1, areas=("monroe county",)).status == "new"
     assert dedup.observe(forecast, cycle=0, areas=("macomb county",)).status == "new"
     assert (
-        dedup.observe(
-            forecast, cycle=0, areas=("macomb county", "monroe county")
-        ).status
-        == "new"
+        dedup.observe(forecast, cycle=0, areas=("macomb county", "monroe county")).status == "new"
     )
     assert (
-        dedup.observe(
-            forecast, cycle=0, areas=("monroe county", "macomb county")
-        ).status
+        dedup.observe(forecast, cycle=0, areas=("monroe county", "macomb county")).status
         == "duplicate"
     )
 

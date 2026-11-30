@@ -26,7 +26,7 @@ def group_bits(pi=0x1234, b=0x0A35, c=0xBEEF, d=0x4D52, c_prime=False):
         list(
             chain.from_iterable(
                 bits_of(encode_block(data, name))
-                for data, name in zip((pi, b, c, d), names)
+                for data, name in zip((pi, b, c, d), names, strict=False)
             )
         ),
         dtype=np.uint8,
@@ -45,9 +45,7 @@ class RdsBlockSyncTest(unittest.TestCase):
 
     def test_group_and_c_prime(self):
         receiver = RdsBlockSynchronizer()
-        found = receiver.process(
-            np.concatenate((group_bits(), group_bits(c_prime=True)))
-        )
+        found = receiver.process(np.concatenate((group_bits(), group_bits(c_prime=True))))
         self.assertEqual(len(found), 2)
         self.assertEqual(found[0].pi, 0x1234)
         self.assertEqual(found[0].block_c, 0xBEEF)
@@ -65,9 +63,7 @@ class RdsBlockSyncTest(unittest.TestCase):
         )
         whole = RdsBlockSynchronizer().process(stream)
         receiver = RdsBlockSynchronizer()
-        pieces = [
-            receiver.process(stream[i : i + 17]) for i in range(0, len(stream), 17)
-        ]
+        pieces = [receiver.process(stream[i : i + 17]) for i in range(0, len(stream), 17)]
         self.assertEqual(list(chain.from_iterable(pieces)), whole)
 
     def test_corruption_and_erasures(self):

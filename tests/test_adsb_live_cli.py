@@ -16,9 +16,7 @@ def receiver(monkeypatch: pytest.MonkeyPatch) -> Mock:
     instance = receiver_factory.return_value
     instance.hardware_released = True
     instance.acquisition.metrics.return_value = {"samples_processed": 240}
-    instance.acquisition.session.statistics.return_value = ReceiverStatistics(
-        1, 1, 0, 0, 1, 0
-    )
+    instance.acquisition.session.statistics.return_value = ReceiverStatistics(1, 1, 0, 0, 1, 0)
     monkeypatch.setattr(live_cli, "RtlSdrSource", source_factory)
     monkeypatch.setattr(live_cli, "LiveAdsbReceiver", receiver_factory)
     return instance

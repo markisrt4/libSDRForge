@@ -10,9 +10,7 @@ from dataclasses import dataclass
 from .extract import parse_same_header
 from .models import SameAlert
 
-_HEADER = re.compile(
-    rb"ZCZC-[A-Z]{3}-[A-Z]{3}-\d{6}(?:-\d{6})*\+\d{4}-\d{7}-[A-Z0-9/ ]{1,8}-"
-)
+_HEADER = re.compile(rb"ZCZC-[A-Z]{3}-[A-Z]{3}-\d{6}(?:-\d{6})*\+\d{4}-\d{7}-[A-Z0-9/ ]{1,8}-")
 
 
 @dataclass(frozen=True)

@@ -21,13 +21,9 @@ def main() -> None:
     parser.add_argument("--mono", action="store_true")
     parser.add_argument("--gain", type=float, default=30.0)
     parser.add_argument("--auto-gain", action="store_true")
-    parser.add_argument(
-        "--seconds", type=float, default=0, help="0 = play until Ctrl+C"
-    )
+    parser.add_argument("--seconds", type=float, default=0, help="0 = play until Ctrl+C")
     parser.add_argument("--player", default="ffplay", help="Raw PCM player executable")
-    parser.add_argument(
-        "--acquisition-mode", choices=("auto", "async", "sync"), default="async"
-    )
+    parser.add_argument("--acquisition-mode", choices=("auto", "async", "sync"), default="async")
     parser.add_argument("--queue-blocks", type=int, default=64)
     args = parser.parse_args()
     if args.seconds < 0:
@@ -35,9 +31,7 @@ def main() -> None:
     if args.queue_blocks <= 0:
         parser.error("--queue-blocks must be positive")
     if not shutil.which(args.player):
-        parser.error(
-            f"{args.player!r} not found; install ffmpeg with ffplay or choose --player"
-        )
+        parser.error(f"{args.player!r} not found; install ffmpeg with ffplay or choose --player")
     channels = 1 if args.mono else 2
     command = [
         args.player,
@@ -54,9 +48,7 @@ def main() -> None:
         "-i",
         "pipe:0",
     ]
-    source = RtlSdrSource(
-        acquisition_mode=args.acquisition_mode, queue_blocks=args.queue_blocks
-    )
+    source = RtlSdrSource(acquisition_mode=args.acquisition_mode, queue_blocks=args.queue_blocks)
     radio = RadioSession(
         frequency_hz=round(args.frequency * 1_000_000),
         mode="mono" if args.mono else "stereo",
@@ -75,9 +67,7 @@ def main() -> None:
             )
             while args.seconds == 0 or frames < args.seconds * 48_000:
                 if player.poll() is not None:
-                    raise RuntimeError(
-                        f"audio player exited with code {player.returncode}"
-                    )
+                    raise RuntimeError(f"audio player exited with code {player.returncode}")
                 pcm = radio.read().audio
                 if args.seconds:
                     pcm = pcm[: max(0, int(args.seconds * 48_000) - frames)]

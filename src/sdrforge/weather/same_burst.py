@@ -134,10 +134,6 @@ class SameBurstDetector:
         if self._active:
             self._close_burst()
         decoded = b"\x00".join(self._decoded)
-        messages = (
-            SameMessages((), False)
-            if self._truncated
-            else confirm_same_messages(decoded)
-        )
+        messages = SameMessages((), False) if self._truncated else confirm_same_messages(decoded)
         self.reset()
         return messages
