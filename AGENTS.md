@@ -131,3 +131,9 @@ services, UI, or audio routing in the library.
 - GPS/Termux:API lookups should finish **before** USB authorization/handoff, not inside the authorized capture process.
 - Never expose GPS coordinates in diagnostic logs by default.
 - On Termux, RTL-SDR hardware acquisition must use **async** mode; never recommend sync acquisition as a fallback.
+
+### Shared clipboard diagnostics
+
+- Prefer the installed Forge CI v0.8.0 `forge-clipboard` command for cross-platform diagnostic copying. Do not duplicate clipboard backend detection in scripts.
+- Display actual stdout and stderr, use a temporary file outside the home directory, and preserve the original command exit status independently of clipboard success.
+- For USB-sensitive commands, copy only after the hardware command finishes. Use `termux-clipboard-set` as the Termux fallback when Forge CI is not installed.
