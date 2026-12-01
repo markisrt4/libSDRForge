@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 license = "Apache-2.0"
 authors = [{name = "libSDRForge contributors"}]
 keywords = ["sdr", "radio", "dsp", "fm", "rds"]
-classifiers = ["Programming Language :: Python :: 3", "License :: OSI Approved :: Apache Software License"]
+classifiers = ["Programming Language :: Python :: 3"]
 dependencies = ["numpy>=1.26", "scipy>=1.11"]
 
 [project.scripts]
