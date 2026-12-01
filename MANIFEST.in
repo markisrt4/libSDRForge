@@ -1,0 +1,13 @@
+graft src
+graft tests
+graft docs
+graft examples
+graft component_test
+graft scripts
+graft requirements
+include README.md LICENSE* NOTICE* CONTRIBUTING.md pyproject.toml Doxyfile
+include AGENTS.md
+global-exclude *.pyc *.log
+global-exclude .env* .venv*
+prune build
+prune dist
