@@ -1,6 +1,6 @@
 [build-system]
-requires = ["hatchling>=1.25"]
-build-backend = "hatchling.build"
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
 
 [project]
 name = "libsdrforge"
@@ -27,16 +27,9 @@ quality = ["ruff==0.17.6", "mypy>=1.11", "scipy-stubs>=1.11", "build>=1.2"]
 
 quality-termux = ["mypy>=1.11", "scipy-stubs>=1.11", "build>=1.2"]
 
-[tool.hatch.build.targets.sdist]
-include = [
-    "/src", "/tests", "/docs", "/examples", "/component_test",
-    "/scripts", "/requirements", "/README.md", "/LICENSE*", "/NOTICE*",
-    "/CONTRIBUTING.md", "/AGENTS.md", "/pyproject.toml", "/Doxyfile",
-]
-exclude = ["**/__pycache__", "**/*.pyc", "**/.venv*", "**/.env*", "**/*.log"]
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/sdrforge"]
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["sdrforge", "sdrforge.*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
