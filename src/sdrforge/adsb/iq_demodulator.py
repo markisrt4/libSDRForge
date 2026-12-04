@@ -19,6 +19,7 @@ class ReceivedFrame:
     raw: bytes
     signal_dbfs: float
 
+
 _PULSES = (0.0, 1.0, 3.5, 4.5)
 _GAPS = (2.0, 2.5, 5.5, 6.5)
 
