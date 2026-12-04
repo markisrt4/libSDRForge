@@ -124,6 +124,10 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
     squawk = None
     emergency_state = None
     on_ground = None
+    gnss_altitude_m: int | None = None
+    selected_altitude_ft: int | None = None
+    selected_altitude_is_fms: bool | None = None
+    nac_p: int | None = None
     airspeed_kt: float | None = None
     airspeed_is_true: bool | None = None
     magnetic_heading_deg: float | None = None
@@ -173,7 +177,8 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
                 vertical_rate_is_barometric = bool(field(68, 1))
     elif 20 <= tc <= 22:
         on_ground = False
-        gnss_altitude_m = field(41, 12)
+        geometric = field(41, 12)
+        gnss_altitude_m = geometric if geometric else None
         cpr_odd = bool(field(54, 1))
         cpr_lat = field(55, 17)
         cpr_lon = field(72, 17)
