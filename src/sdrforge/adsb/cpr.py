@@ -64,3 +64,28 @@ def decode_global(
     if lon >= 180:
         lon -= 360
     return lat, lon
+
+
+def decode_surface_local(
+    cpr_lat: int, cpr_lon: int, *, odd: bool, reference: tuple[float, float]
+) -> tuple[float, float] | None:
+    """! @brief Resolve surface CPR near a trusted recent position.
+    @param cpr_lat Encoded latitude fraction.
+    @param cpr_lon Encoded longitude fraction.
+    @param odd Whether the frame uses odd CPR.
+    @param reference Recent latitude and longitude in degrees.
+    @return Geographic position or None outside valid latitude range.
+    """
+    if not (0 <= cpr_lat < CPR_SCALE and 0 <= cpr_lon < CPR_SCALE):
+        return None
+    ref_lat, ref_lon = reference
+    yz, xz = cpr_lat / CPR_SCALE, cpr_lon / CPR_SCALE
+    dlat = 90 / (59 if odd else 60)
+    j = floor(ref_lat / dlat) + floor(0.5 + (ref_lat % dlat) / dlat - yz)
+    lat = dlat * (j + yz)
+    if not -90 <= lat <= 90:
+        return None
+    dlon = 90 / max(_nl(lat) - int(odd), 1)
+    m = floor(ref_lon / dlon) + floor(0.5 + (ref_lon % dlon) / dlon - xz)
+    lon = (dlon * (m + xz) + 180) % 360 - 180
+    return lat, lon
