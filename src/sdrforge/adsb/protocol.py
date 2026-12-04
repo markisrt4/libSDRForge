@@ -32,6 +32,11 @@ class AdsbMessage:
     cpr_odd: bool | None = None
     cpr_lat: int | None = None
     cpr_lon: int | None = None
+    emitter_type_code: int | None = None
+    emitter_category: int | None = None
+    squawk: str | None = None
+    emergency_state: int | None = None
+    on_ground: bool | None = None
 
 
 def modes_crc(message: bytes) -> int:
@@ -106,10 +111,20 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
     cpr_odd: bool | None = None
     cpr_lat: int | None = None
     cpr_lon: int | None = None
+    emitter_type_code = None
+    emitter_category = None
+    squawk = None
+    emergency_state = None
+    on_ground = None
     if 1 <= tc <= 4:
+        emitter_type_code = tc
+        emitter_category = field(38, 3)
         chars = "".join(_CHARSET[field(41 + 6 * i, 6)] for i in range(8))
         callsign = chars.replace("_", " ").replace("#", "").strip()
+    elif 5 <= tc <= 8:
+        on_ground = True
     elif 9 <= tc <= 18:
+        on_ground = False
         # Airborne position message: retain raw CPR for a future position
         # decoder; never present CPR fractions as geographic coordinates.
         altitude = field(41, 12)
@@ -135,6 +150,16 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
             vr = field(70, 9)
             if vr:
                 vertical_rate_fpm = (-1 if field(69, 1) else 1) * (vr - 1) * 64
+    elif 20 <= tc <= 22:
+        on_ground = False
+    elif tc == 28 and field(38, 3) == 1:
+        emergency_state = field(41, 3)
+        identity = field(44, 13)
+        a = ((identity >> 11) & 1) | (((identity >> 9) & 1) << 1) | (((identity >> 7) & 1) << 2)
+        b = ((identity >> 5) & 1) | (((identity >> 3) & 1) << 1) | (((identity >> 1) & 1) << 2)
+        c = ((identity >> 12) & 1) | (((identity >> 10) & 1) << 1) | (((identity >> 8) & 1) << 2)
+        d = ((identity >> 4) & 1) | (((identity >> 2) & 1) << 1) | ((identity & 1) << 2)
+        squawk = f"{a}{b}{c}{d}"
     return AdsbMessage(
         df=17,
         icao=icao,
@@ -148,4 +173,9 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
         cpr_odd=cpr_odd,
         cpr_lat=cpr_lat,
         cpr_lon=cpr_lon,
+        emitter_type_code=emitter_type_code,
+        emitter_category=emitter_category,
+        squawk=squawk,
+        emergency_state=emergency_state,
+        on_ground=on_ground,
     )
