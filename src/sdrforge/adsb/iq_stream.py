@@ -74,7 +74,6 @@ class StreamingAdsbDemodulator:
         self._pending = combined[-keep:].copy()
         return frames
 
-
     def feed(self, iq: np.ndarray) -> tuple[bytes, ...]:
         """! @brief Return raw frames using the legacy streaming interface.
         @param self Current instance.
