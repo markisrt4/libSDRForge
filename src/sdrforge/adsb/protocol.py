@@ -37,6 +37,10 @@ class AdsbMessage:
     squawk: str | None = None
     emergency_state: int | None = None
     on_ground: bool | None = None
+    airspeed_kt: float | None = None
+    airspeed_is_true: bool | None = None
+    magnetic_heading_deg: float | None = None
+    vertical_rate_is_barometric: bool | None = None
 
 
 def modes_crc(message: bytes) -> int:
@@ -116,6 +120,11 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
     squawk = None
     emergency_state = None
     on_ground = None
+    airspeed_kt: float | None = None
+    airspeed_is_true: bool | None = None
+    magnetic_heading_deg: float | None = None
+    gnss_altitude_ft: int | None = None
+    vertical_rate_is_barometric: bool | None = None
     if 1 <= tc <= 4:
         emitter_type_code = tc
         emitter_category = field(38, 3)
@@ -147,9 +156,18 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
                 vy = (-1 if field(57, 1) else 1) * (ns - 1) * multiplier
                 speed_kt = hypot(vx, vy)
                 heading_deg = (degrees(atan2(vx, vy)) + 360) % 360
+        elif subtype in (3, 4):
+            if field(46, 1):
+                magnetic_heading_deg = field(47, 10) * 360 / 1024
+            airspeed = field(58, 10)
+            if airspeed:
+                airspeed_kt = float((airspeed - 1) * (4 if subtype == 4 else 1))
+                airspeed_is_true = bool(field(57, 1))
+        if subtype in (1, 2, 3, 4):
             vr = field(70, 9)
             if vr:
                 vertical_rate_fpm = (-1 if field(69, 1) else 1) * (vr - 1) * 64
+                vertical_rate_is_barometric = bool(field(68, 1))
     elif 20 <= tc <= 22:
         on_ground = False
     elif tc == 28 and field(38, 3) == 1:
@@ -178,4 +196,8 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
         squawk=squawk,
         emergency_state=emergency_state,
         on_ground=on_ground,
+        airspeed_kt=airspeed_kt,
+        airspeed_is_true=airspeed_is_true,
+        magnetic_heading_deg=magnetic_heading_deg,
+        vertical_rate_is_barometric=vertical_rate_is_barometric,
     )
