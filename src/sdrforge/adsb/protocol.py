@@ -45,6 +45,7 @@ class AdsbMessage:
     selected_altitude_ft: int | None = None
     selected_altitude_is_fms: bool | None = None
     nac_p: int | None = None
+    selected_heading_deg: float | None = None
 
 
 def modes_crc(message: bytes) -> int:
@@ -195,6 +196,8 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
         if selected:
             selected_altitude_ft = (selected - 1) * 32
             selected_altitude_is_fms = bool(field(40, 1))
+        if field(62, 1):
+            selected_heading_deg = (field(63, 9) * 180 / 256) % 360
         nac_p = field(71, 4)
     return AdsbMessage(
         df=17,
@@ -222,4 +225,5 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
         selected_altitude_ft=selected_altitude_ft,
         selected_altitude_is_fms=selected_altitude_is_fms,
         nac_p=nac_p,
+        selected_heading_deg=selected_heading_deg,
     )
