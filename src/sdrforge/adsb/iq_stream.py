@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .iq_demodulator import demodulate_frames
+from .iq_demodulator import ReceivedFrame, demodulate_measurements
 
 
 class StreamingAdsbDemodulator:
@@ -49,7 +49,7 @@ class StreamingAdsbDemodulator:
         """
         self._pending = np.empty(0, dtype=np.complex64)
 
-    def feed(self, iq: np.ndarray) -> tuple[bytes, ...]:
+    def feed_measurements(self, iq: np.ndarray) -> tuple[ReceivedFrame, ...]:
         """!
         @brief Handle feed.
         @param self The current instance.
@@ -70,6 +70,15 @@ class StreamingAdsbDemodulator:
         if len(combined) < self._frame_samples:
             self._pending = combined
             return ()
-        frames = demodulate_frames(combined, self.sample_rate, threshold=self.threshold)
+        frames = demodulate_measurements(combined, self.sample_rate, threshold=self.threshold)
         self._pending = combined[-keep:].copy()
         return frames
+
+
+    def feed(self, iq: np.ndarray) -> tuple[bytes, ...]:
+        """! @brief Return raw frames using the legacy streaming interface.
+        @param self Current instance.
+        @param iq Complex IQ samples.
+        @return Candidate frame bytes.
+        """
+        return tuple(frame.raw for frame in self.feed_measurements(iq))
