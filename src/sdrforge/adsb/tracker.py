@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from math import isfinite
 
-from .cpr import decode_global
+from .cpr import decode_global, decode_surface_local
 from .protocol import AdsbMessage
 
 
@@ -63,6 +63,7 @@ class AircraftTracker:
         self._aircraft: dict[str, Aircraft] = {}
         self._cpr: dict[str, dict[bool, tuple[float, int, int]]] = {}
         self._last_now: float | None = None
+        self._position_times: dict[str, float] = {}
 
     def update(
         self, message: AdsbMessage, now: float, *, signal_dbfs: float | None = None
@@ -146,7 +147,24 @@ class AircraftTracker:
         ):
             pair = self._cpr.setdefault(message.icao, {})
             pair[message.cpr_odd] = (now, message.cpr_lat, message.cpr_lon)
-            if False in pair and True in pair:
+            if message.on_ground:
+                reference_time = self._position_times.get(message.icao)
+                if (
+                    reference_time is not None
+                    and now - reference_time <= 30
+                    and current.latitude is not None
+                    and current.longitude is not None
+                ):
+                    position = decode_surface_local(
+                        message.cpr_lat,
+                        message.cpr_lon,
+                        odd=message.cpr_odd,
+                        reference=(current.latitude, current.longitude),
+                    )
+                    if position is not None:
+                        updated = replace(updated, latitude=position[0], longitude=position[1])
+                        self._position_times[message.icao] = now
+            elif False in pair and True in pair:
                 even, odd = pair[False], pair[True]
                 if abs(even[0] - odd[0]) <= self.cpr_pair_seconds:
                     position = decode_global(
@@ -158,6 +176,7 @@ class AircraftTracker:
                     )
                     if position is not None:
                         updated = replace(updated, latitude=position[0], longitude=position[1])
+                        self._position_times[message.icao] = now
         self._aircraft[message.icao] = updated
         return updated
 
@@ -171,6 +190,7 @@ class AircraftTracker:
         for icao, aircraft in list(self._aircraft.items()):
             if now - aircraft.last_seen > self.ttl_seconds:
                 del self._aircraft[icao]
+                self._position_times.pop(icao, None)
                 self._cpr.pop(icao, None)
         for icao, pair in list(self._cpr.items()):
             for parity, (timestamp, _, _) in list(pair.items()):
