@@ -86,3 +86,22 @@ def test_missing_fields_are_not_invented() -> None:
     assert message.selected_altitude_ft is None
     assert message.gnss_altitude_m is None
     assert message.nac_p is None
+
+
+def test_selected_heading() -> None:
+    message = decode_message(_frame((33, 5, 29), (38, 2, 1), (62, 1, 1), (63, 9, 128)))
+    assert message is not None
+    assert message.selected_heading_deg == 90
+    assert message.heading_deg is None
+
+
+def test_signal_measurement_retained_only_for_valid_frame() -> None:
+    from sdrforge.adsb.receiver_session import AdsbReceiverSession
+
+    session = AdsbReceiverSession()
+    raw = _frame((33, 5, 4))
+    aircraft = session.accept(raw, 1, signal_dbfs=-12.0)
+    assert aircraft is not None
+    assert aircraft.signal_dbfs == -12.0
+    assert session.accept(raw[:-1], 2, signal_dbfs=-3.0) is None
+    assert session.tracker.snapshot(2)[0].signal_dbfs == -12.0
