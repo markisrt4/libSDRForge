@@ -141,6 +141,9 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
         callsign = chars.replace("_", " ").replace("#", "").strip()
     elif 5 <= tc <= 8:
         on_ground = True
+        cpr_odd = bool(field(54, 1))
+        cpr_lat = field(55, 17)
+        cpr_lon = field(72, 17)
     elif 9 <= tc <= 18:
         on_ground = False
         # Airborne position message: retain raw CPR for a future position
