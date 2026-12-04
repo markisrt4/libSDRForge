@@ -52,3 +52,29 @@ def test_surface_status() -> None:
     assert message is not None
     assert message.on_ground is True
     assert message.cpr_lat is None
+
+
+def test_target_altitude_and_accuracy() -> None:
+    message = decode_message(
+        _frame((33, 5, 29), (38, 2, 1), (40, 1, 1), (41, 11, 1001), (71, 4, 8))
+    )
+    assert message is not None
+    assert message.selected_altitude_ft == 32000
+    assert message.selected_altitude_is_fms is True
+    assert message.nac_p == 8
+    assert message.altitude_ft is None
+
+
+def test_geometric_altitude_is_separate() -> None:
+    message = decode_message(_frame((33, 5, 20), (41, 12, 1200)))
+    assert message is not None
+    assert message.gnss_altitude_m == 1200
+    assert message.altitude_ft is None
+
+
+def test_missing_fields_are_not_invented() -> None:
+    message = decode_message(_frame((33, 5, 4)))
+    assert message is not None
+    assert message.selected_altitude_ft is None
+    assert message.gnss_altitude_m is None
+    assert message.nac_p is None
