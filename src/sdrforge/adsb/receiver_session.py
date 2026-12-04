@@ -41,12 +41,15 @@ class AdsbReceiverSession:
         self.crc_failures = 0
         self.unsupported_frames = 0
 
-    def accept(self, frame: bytes | str, now: float) -> Aircraft | None:
+    def accept(
+        self, frame: bytes | str, now: float, *, signal_dbfs: float | None = None
+    ) -> Aircraft | None:
         """!
         @brief Handle accept.
         @param self The current instance.
         @param frame The frame value.
         @param now The now value.
+        @param signal_dbfs Optional relative received pulse power.
         @return The operation result.
         """
         self.frames_seen += 1
@@ -69,7 +72,7 @@ class AdsbReceiverSession:
             self.unsupported_frames += 1
             return None
         self.frames_valid += 1
-        return self.tracker.update(message, now)
+        return self.tracker.update(message, now, signal_dbfs=signal_dbfs)
 
     def statistics(self, now: float) -> ReceiverStatistics:
         """!

@@ -71,9 +71,11 @@ class AdsbIqAcquisition:
         pairs = np.frombuffer(block.samples, dtype=np.uint8).astype(np.float32)
         pairs = (pairs - 127.5) / 128.0
         iq = pairs[::2] + 1j * pairs[1::2]
-        frames = self._stream.feed(iq)
+        frames = self._stream.feed_measurements(iq)
         for frame in frames:
-            aircraft = self.session.accept(frame, block.timestamp_ns / 1e9)
+            aircraft = self.session.accept(
+                frame.raw, block.timestamp_ns / 1e9, signal_dbfs=frame.signal_dbfs
+            )
             if aircraft is not None and on_aircraft is not None:
                 on_aircraft(aircraft)
         self.samples_processed += len(iq)

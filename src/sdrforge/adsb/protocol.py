@@ -32,6 +32,20 @@ class AdsbMessage:
     cpr_odd: bool | None = None
     cpr_lat: int | None = None
     cpr_lon: int | None = None
+    emitter_type_code: int | None = None
+    emitter_category: int | None = None
+    squawk: str | None = None
+    emergency_state: int | None = None
+    on_ground: bool | None = None
+    airspeed_kt: float | None = None
+    airspeed_is_true: bool | None = None
+    magnetic_heading_deg: float | None = None
+    vertical_rate_is_barometric: bool | None = None
+    gnss_altitude_m: int | None = None
+    selected_altitude_ft: int | None = None
+    selected_altitude_is_fms: bool | None = None
+    nac_p: int | None = None
+    selected_heading_deg: float | None = None
 
 
 def modes_crc(message: bytes) -> int:
@@ -106,10 +120,32 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
     cpr_odd: bool | None = None
     cpr_lat: int | None = None
     cpr_lon: int | None = None
+    emitter_type_code = None
+    emitter_category = None
+    squawk = None
+    emergency_state = None
+    on_ground = None
+    gnss_altitude_m: int | None = None
+    selected_altitude_ft: int | None = None
+    selected_altitude_is_fms: bool | None = None
+    nac_p: int | None = None
+    airspeed_kt: float | None = None
+    airspeed_is_true: bool | None = None
+    magnetic_heading_deg: float | None = None
+    vertical_rate_is_barometric: bool | None = None
+    selected_heading_deg: float | None = None
     if 1 <= tc <= 4:
+        emitter_type_code = tc
+        emitter_category = field(38, 3)
         chars = "".join(_CHARSET[field(41 + 6 * i, 6)] for i in range(8))
         callsign = chars.replace("_", " ").replace("#", "").strip()
+    elif 5 <= tc <= 8:
+        on_ground = True
+        cpr_odd = bool(field(54, 1))
+        cpr_lat = field(55, 17)
+        cpr_lon = field(72, 17)
     elif 9 <= tc <= 18:
+        on_ground = False
         # Airborne position message: retain raw CPR for a future position
         # decoder; never present CPR fractions as geographic coordinates.
         altitude = field(41, 12)
@@ -132,9 +168,41 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
                 vy = (-1 if field(57, 1) else 1) * (ns - 1) * multiplier
                 speed_kt = hypot(vx, vy)
                 heading_deg = (degrees(atan2(vx, vy)) + 360) % 360
+        elif subtype in (3, 4):
+            if field(46, 1):
+                magnetic_heading_deg = field(47, 10) * 360 / 1024
+            airspeed = field(58, 10)
+            if airspeed:
+                airspeed_kt = float((airspeed - 1) * (4 if subtype == 4 else 1))
+                airspeed_is_true = bool(field(57, 1))
+        if subtype in (1, 2, 3, 4):
             vr = field(70, 9)
             if vr:
                 vertical_rate_fpm = (-1 if field(69, 1) else 1) * (vr - 1) * 64
+                vertical_rate_is_barometric = bool(field(68, 1))
+    elif 20 <= tc <= 22:
+        on_ground = False
+        geometric = field(41, 12)
+        gnss_altitude_m = geometric if geometric else None
+        cpr_odd = bool(field(54, 1))
+        cpr_lat = field(55, 17)
+        cpr_lon = field(72, 17)
+    elif tc == 28 and field(38, 3) == 1:
+        emergency_state = field(41, 3)
+        identity = field(44, 13)
+        a = ((identity >> 11) & 1) | (((identity >> 9) & 1) << 1) | (((identity >> 7) & 1) << 2)
+        b = ((identity >> 5) & 1) | (((identity >> 3) & 1) << 1) | (((identity >> 1) & 1) << 2)
+        c = ((identity >> 12) & 1) | (((identity >> 10) & 1) << 1) | (((identity >> 8) & 1) << 2)
+        d = ((identity >> 4) & 1) | (((identity >> 2) & 1) << 1) | ((identity & 1) << 2)
+        squawk = f"{a}{b}{c}{d}"
+    elif tc == 29 and field(38, 2) == 1:
+        selected = field(41, 11)
+        if selected:
+            selected_altitude_ft = (selected - 1) * 32
+            selected_altitude_is_fms = bool(field(40, 1))
+        if field(62, 1):
+            selected_heading_deg = (field(63, 9) * 180 / 256) % 360
+        nac_p = field(71, 4)
     return AdsbMessage(
         df=17,
         icao=icao,
@@ -148,4 +216,18 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
         cpr_odd=cpr_odd,
         cpr_lat=cpr_lat,
         cpr_lon=cpr_lon,
+        emitter_type_code=emitter_type_code,
+        emitter_category=emitter_category,
+        squawk=squawk,
+        emergency_state=emergency_state,
+        on_ground=on_ground,
+        airspeed_kt=airspeed_kt,
+        airspeed_is_true=airspeed_is_true,
+        magnetic_heading_deg=magnetic_heading_deg,
+        vertical_rate_is_barometric=vertical_rate_is_barometric,
+        gnss_altitude_m=gnss_altitude_m,
+        selected_altitude_ft=selected_altitude_ft,
+        selected_altitude_is_fms=selected_altitude_is_fms,
+        nac_p=nac_p,
+        selected_heading_deg=selected_heading_deg,
     )
