@@ -6,7 +6,18 @@ streaming overlap and RTL-SDR acquisition are separate milestones.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from math import log10
+
 import numpy as np
+
+
+@dataclass(frozen=True)
+class ReceivedFrame:
+    """! @brief Candidate frame and mean pulse power relative to unit IQ power."""
+
+    raw: bytes
+    signal_dbfs: float
 
 _PULSES = (0.0, 1.0, 3.5, 4.5)
 _GAPS = (2.0, 2.5, 5.5, 6.5)
@@ -25,9 +36,9 @@ def _energy(power: np.ndarray, sample_rate: float, start_us: float, width_us: fl
     )
 
 
-def demodulate_frames(
+def demodulate_measurements(
     iq: np.ndarray, sample_rate: float, *, threshold: float = 4.0
-) -> tuple[bytes, ...]:
+) -> tuple[ReceivedFrame, ...]:
     """!
     @brief Extract 112-bit DF17 frames from a complete IQ buffer.
     Candidate preambles are gated by pulse/gap contrast. Final acceptance is
@@ -65,7 +76,7 @@ def demodulate_frames(
     peak = np.min(high, axis=0)
     floor = np.max(low, axis=0)
     candidates = np.flatnonzero((peak > threshold * np.maximum(floor, 1e-12)) & (peak > 1e-8))
-    frames: list[bytes] = []
+    frames: list[ReceivedFrame] = []
     skip_until = 0
     for candidate in candidates:
         start = int(candidate)
@@ -87,6 +98,21 @@ def demodulate_frames(
             continue
         raw = np.packbits(bits.astype(np.uint8)).tobytes()
         if raw[0] >> 3 == 17:
-            frames.append(raw)
+            pulse_power = float(np.mean(np.maximum(early, late)))
+            frames.append(ReceivedFrame(raw, 10 * log10(max(pulse_power, 1e-12))))
             skip_until = start + frame_samples
     return tuple(frames)
+
+
+def demodulate_frames(
+    iq: np.ndarray, sample_rate: float, *, threshold: float = 4.0
+) -> tuple[bytes, ...]:
+    """! @brief Return raw candidate frames using the legacy interface.
+    @param iq Complex IQ samples.
+    @param sample_rate Sample rate in hertz.
+    @param threshold Pulse contrast threshold.
+    @return Candidate frame bytes.
+    """
+    return tuple(
+        frame.raw for frame in demodulate_measurements(iq, sample_rate, threshold=threshold)
+    )
