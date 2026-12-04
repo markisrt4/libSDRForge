@@ -23,17 +23,25 @@ def test_emitter_category_and_count() -> None:
 
 def test_emergency_squawk() -> None:
     # Mode A identity bit order: C1 A1 C2 A2 C4 A4 X B1 D1 B2 D2 B4 D4.
-    message = decode_message(_frame((33, 5, 28), (38, 3, 1), (41, 3, 1),
-                                    (44, 13, 0x0AAA)))
+    message = decode_message(_frame((33, 5, 28), (38, 3, 1), (41, 3, 1), (44, 13, 0x0AAA)))
     assert message is not None
     assert message.squawk == "7700"
     assert message.emergency_state == 1
 
 
 def test_airspeed_is_distinct_from_ground_speed() -> None:
-    message = decode_message(_frame((33, 5, 19), (38, 3, 3), (46, 1, 1),
-                                    (47, 10, 256), (57, 1, 1), (58, 10, 201),
-                                    (68, 1, 1), (70, 9, 3)))
+    message = decode_message(
+        _frame(
+            (33, 5, 19),
+            (38, 3, 3),
+            (46, 1, 1),
+            (47, 10, 256),
+            (57, 1, 1),
+            (58, 10, 201),
+            (68, 1, 1),
+            (70, 9, 3),
+        )
+    )
     assert message is not None
     assert message.airspeed_kt == 200
     assert message.airspeed_is_true is True
