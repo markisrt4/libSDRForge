@@ -59,7 +59,8 @@ def test_surface_status() -> None:
     message = decode_message(_frame((33, 5, 5)))
     assert message is not None
     assert message.on_ground is True
-    assert message.cpr_lat is None
+    assert message.cpr_lat == 0
+    assert AircraftTracker().update(message, 1).latitude is None
 
 
 def test_target_altitude_and_accuracy() -> None:
@@ -105,3 +106,29 @@ def test_signal_measurement_retained_only_for_valid_frame() -> None:
     assert aircraft.signal_dbfs == -12.0
     assert session.accept(raw[:-1], 2, signal_dbfs=-3.0) is None
     assert session.tracker.snapshot(2)[0].signal_dbfs == -12.0
+
+
+def test_surface_local_reference() -> None:
+    from sdrforge.adsb.cpr import decode_surface_local
+
+    position = decode_surface_local(0, 0, odd=False, reference=(0.01, -0.01))
+    assert position == (0.0, 0.0)
+
+
+def test_snapshot_preserves_original_and_expanded_fields() -> None:
+    from sdrforge.adsb.acquisition import AdsbIqAcquisition
+    from sdrforge.adsb.snapshot import AdsbSnapshotPublisher
+    from sdrforge.adsb.snapshot_store import snapshot_payload
+
+    acquisition = AdsbIqAcquisition()
+    acquisition.session.accept(_frame((33, 5, 4), (38, 3, 3)), 1, signal_dbfs=-12.0)
+    snapshot = AdsbSnapshotPublisher("test").capture(acquisition, now=1, running=True)
+    payload = snapshot_payload(snapshot)
+    assert payload["schema_version"] == 1
+    aircraft = payload["aircraft"][0]
+    assert aircraft["icao"] == "ABCDEF"
+    assert aircraft["last_seen"] == 1
+    assert aircraft["altitude_ft"] is None
+    assert aircraft["emitter_category"] == 3
+    assert aircraft["signal_dbfs"] == -12.0
+    assert aircraft["message_count"] == 1
