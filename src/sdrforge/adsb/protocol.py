@@ -133,6 +133,7 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
     airspeed_is_true: bool | None = None
     magnetic_heading_deg: float | None = None
     vertical_rate_is_barometric: bool | None = None
+    selected_heading_deg: float | None = None
     if 1 <= tc <= 4:
         emitter_type_code = tc
         emitter_category = field(38, 3)
