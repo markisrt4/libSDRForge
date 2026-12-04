@@ -76,18 +76,38 @@ class AircraftTracker:
             current,
             last_seen=now,
             message_count=current.message_count + 1,
-            gnss_altitude_m=message.gnss_altitude_m if message.gnss_altitude_m is not None else current.gnss_altitude_m,
-            selected_altitude_ft=message.selected_altitude_ft if message.selected_altitude_ft is not None else current.selected_altitude_ft,
-            selected_altitude_is_fms=message.selected_altitude_is_fms if message.selected_altitude_is_fms is not None else current.selected_altitude_is_fms,
+            gnss_altitude_m=message.gnss_altitude_m
+            if message.gnss_altitude_m is not None
+            else current.gnss_altitude_m,
+            selected_altitude_ft=message.selected_altitude_ft
+            if message.selected_altitude_ft is not None
+            else current.selected_altitude_ft,
+            selected_altitude_is_fms=message.selected_altitude_is_fms
+            if message.selected_altitude_is_fms is not None
+            else current.selected_altitude_is_fms,
             nac_p=message.nac_p if message.nac_p is not None else current.nac_p,
-            airspeed_kt=message.airspeed_kt if message.airspeed_kt is not None else current.airspeed_kt,
-            airspeed_is_true=message.airspeed_is_true if message.airspeed_is_true is not None else current.airspeed_is_true,
-            magnetic_heading_deg=message.magnetic_heading_deg if message.magnetic_heading_deg is not None else current.magnetic_heading_deg,
-            vertical_rate_is_barometric=message.vertical_rate_is_barometric if message.vertical_rate_is_barometric is not None else current.vertical_rate_is_barometric,
-            emitter_type_code=message.emitter_type_code if message.emitter_type_code is not None else current.emitter_type_code,
-            emitter_category=message.emitter_category if message.emitter_category is not None else current.emitter_category,
+            airspeed_kt=message.airspeed_kt
+            if message.airspeed_kt is not None
+            else current.airspeed_kt,
+            airspeed_is_true=message.airspeed_is_true
+            if message.airspeed_is_true is not None
+            else current.airspeed_is_true,
+            magnetic_heading_deg=message.magnetic_heading_deg
+            if message.magnetic_heading_deg is not None
+            else current.magnetic_heading_deg,
+            vertical_rate_is_barometric=message.vertical_rate_is_barometric
+            if message.vertical_rate_is_barometric is not None
+            else current.vertical_rate_is_barometric,
+            emitter_type_code=message.emitter_type_code
+            if message.emitter_type_code is not None
+            else current.emitter_type_code,
+            emitter_category=message.emitter_category
+            if message.emitter_category is not None
+            else current.emitter_category,
             squawk=message.squawk if message.squawk is not None else current.squawk,
-            emergency_state=message.emergency_state if message.emergency_state is not None else current.emergency_state,
+            emergency_state=message.emergency_state
+            if message.emergency_state is not None
+            else current.emergency_state,
             on_ground=message.on_ground if message.on_ground is not None else current.on_ground,
             callsign=message.callsign if message.callsign is not None else current.callsign,
             altitude_ft=message.altitude_ft
