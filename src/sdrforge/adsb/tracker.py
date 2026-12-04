@@ -25,6 +25,12 @@ class Aircraft:
     vertical_rate_fpm: int | None = None
     latitude: float | None = None
     longitude: float | None = None
+    emitter_type_code: int | None = None
+    emitter_category: int | None = None
+    squawk: str | None = None
+    emergency_state: int | None = None
+    on_ground: bool | None = None
+    message_count: int = 0
 
 
 class AircraftTracker:
@@ -61,6 +67,12 @@ class AircraftTracker:
         updated = replace(
             current,
             last_seen=now,
+            message_count=current.message_count + 1,
+            emitter_type_code=message.emitter_type_code if message.emitter_type_code is not None else current.emitter_type_code,
+            emitter_category=message.emitter_category if message.emitter_category is not None else current.emitter_category,
+            squawk=message.squawk if message.squawk is not None else current.squawk,
+            emergency_state=message.emergency_state if message.emergency_state is not None else current.emergency_state,
+            on_ground=message.on_ground if message.on_ground is not None else current.on_ground,
             callsign=message.callsign if message.callsign is not None else current.callsign,
             altitude_ft=message.altitude_ft
             if message.altitude_ft is not None
@@ -75,6 +87,10 @@ class AircraftTracker:
                 else current.vertical_rate_fpm
             ),
         )
+        if message.on_ground is not None and current.on_ground != message.on_ground:
+            self._cpr.pop(message.icao, None)
+            if message.on_ground:
+                updated = replace(updated, latitude=None, longitude=None, altitude_ft=None)
         if (
             message.cpr_odd is not None
             and message.cpr_lat is not None
