@@ -41,6 +41,10 @@ class AdsbMessage:
     airspeed_is_true: bool | None = None
     magnetic_heading_deg: float | None = None
     vertical_rate_is_barometric: bool | None = None
+    gnss_altitude_m: int | None = None
+    selected_altitude_ft: int | None = None
+    selected_altitude_is_fms: bool | None = None
+    nac_p: int | None = None
 
 
 def modes_crc(message: bytes) -> int:
@@ -123,7 +127,6 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
     airspeed_kt: float | None = None
     airspeed_is_true: bool | None = None
     magnetic_heading_deg: float | None = None
-    gnss_altitude_ft: int | None = None
     vertical_rate_is_barometric: bool | None = None
     if 1 <= tc <= 4:
         emitter_type_code = tc
@@ -170,6 +173,10 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
                 vertical_rate_is_barometric = bool(field(68, 1))
     elif 20 <= tc <= 22:
         on_ground = False
+        gnss_altitude_m = field(41, 12)
+        cpr_odd = bool(field(54, 1))
+        cpr_lat = field(55, 17)
+        cpr_lon = field(72, 17)
     elif tc == 28 and field(38, 3) == 1:
         emergency_state = field(41, 3)
         identity = field(44, 13)
@@ -178,6 +185,12 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
         c = ((identity >> 12) & 1) | (((identity >> 10) & 1) << 1) | (((identity >> 8) & 1) << 2)
         d = ((identity >> 4) & 1) | (((identity >> 2) & 1) << 1) | ((identity & 1) << 2)
         squawk = f"{a}{b}{c}{d}"
+    elif tc == 29 and field(38, 2) == 1:
+        selected = field(41, 11)
+        if selected:
+            selected_altitude_ft = (selected - 1) * 32
+            selected_altitude_is_fms = bool(field(40, 1))
+        nac_p = field(71, 4)
     return AdsbMessage(
         df=17,
         icao=icao,
@@ -200,4 +213,8 @@ def decode_message(message: bytes | str) -> AdsbMessage | None:
         airspeed_is_true=airspeed_is_true,
         magnetic_heading_deg=magnetic_heading_deg,
         vertical_rate_is_barometric=vertical_rate_is_barometric,
+        gnss_altitude_m=gnss_altitude_m,
+        selected_altitude_ft=selected_altitude_ft,
+        selected_altitude_is_fms=selected_altitude_is_fms,
+        nac_p=nac_p,
     )
