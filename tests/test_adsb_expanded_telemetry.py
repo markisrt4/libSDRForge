@@ -1,0 +1,54 @@
+"""Regression coverage for expanded ADS-B aircraft telemetry."""
+
+from sdrforge.adsb.protocol import append_crc, decode_message
+from sdrforge.adsb.tracker import AircraftTracker
+
+
+def _frame(*fields: tuple[int, int, int]) -> bytes:
+    value = (17 << 83) | (0xABCDEF << 56)
+    for start, length, bits in fields:
+        value |= bits << (88 - start - length + 1)
+    return append_crc(value.to_bytes(11, "big"))
+
+
+def test_emitter_category_and_count() -> None:
+    message = decode_message(_frame((33, 5, 4), (38, 3, 3)))
+    assert message is not None
+    assert message.emitter_type_code == 4
+    assert message.emitter_category == 3
+    tracker = AircraftTracker()
+    assert tracker.update(message, 1).message_count == 1
+    assert tracker.update(message, 2).message_count == 2
+
+
+def test_emergency_squawk() -> None:
+    # Mode A identity bit order: C1 A1 C2 A2 C4 A4 X B1 D1 B2 D2 B4 D4.
+    message = decode_message(_frame((33, 5, 28), (38, 3, 1), (41, 3, 1),
+                                    (44, 13, 0x0AAA)))
+    assert message is not None
+    assert message.squawk == "7700"
+    assert message.emergency_state == 1
+
+
+def test_airspeed_is_distinct_from_ground_speed() -> None:
+    message = decode_message(_frame((33, 5, 19), (38, 3, 3), (46, 1, 1),
+                                    (47, 10, 256), (57, 1, 1), (58, 10, 201),
+                                    (68, 1, 1), (70, 9, 3)))
+    assert message is not None
+    assert message.airspeed_kt == 200
+    assert message.airspeed_is_true is True
+    assert message.magnetic_heading_deg == 90
+    assert message.speed_kt is None
+    assert message.heading_deg is None
+    assert message.vertical_rate_fpm == 128
+    assert message.vertical_rate_is_barometric is True
+    aircraft = AircraftTracker().update(message, 1)
+    assert aircraft.airspeed_kt == 200
+    assert aircraft.speed_kt is None
+
+
+def test_surface_status() -> None:
+    message = decode_message(_frame((33, 5, 5)))
+    assert message is not None
+    assert message.on_ground is True
+    assert message.cpr_lat is None
