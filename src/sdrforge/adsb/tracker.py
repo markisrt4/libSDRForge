@@ -34,6 +34,10 @@ class Aircraft:
     airspeed_is_true: bool | None = None
     magnetic_heading_deg: float | None = None
     vertical_rate_is_barometric: bool | None = None
+    gnss_altitude_m: int | None = None
+    selected_altitude_ft: int | None = None
+    selected_altitude_is_fms: bool | None = None
+    nac_p: int | None = None
     message_count: int = 0
 
 
@@ -72,6 +76,10 @@ class AircraftTracker:
             current,
             last_seen=now,
             message_count=current.message_count + 1,
+            gnss_altitude_m=message.gnss_altitude_m if message.gnss_altitude_m is not None else current.gnss_altitude_m,
+            selected_altitude_ft=message.selected_altitude_ft if message.selected_altitude_ft is not None else current.selected_altitude_ft,
+            selected_altitude_is_fms=message.selected_altitude_is_fms if message.selected_altitude_is_fms is not None else current.selected_altitude_is_fms,
+            nac_p=message.nac_p if message.nac_p is not None else current.nac_p,
             airspeed_kt=message.airspeed_kt if message.airspeed_kt is not None else current.airspeed_kt,
             airspeed_is_true=message.airspeed_is_true if message.airspeed_is_true is not None else current.airspeed_is_true,
             magnetic_heading_deg=message.magnetic_heading_deg if message.magnetic_heading_deg is not None else current.magnetic_heading_deg,
