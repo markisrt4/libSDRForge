@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from math import isfinite
 
 from .cpr import decode_global
 from .protocol import AdsbMessage
@@ -39,6 +40,8 @@ class Aircraft:
     selected_altitude_is_fms: bool | None = None
     nac_p: int | None = None
     message_count: int = 0
+    signal_dbfs: float | None = None
+    selected_heading_deg: float | None = None
 
 
 class AircraftTracker:
@@ -61,12 +64,15 @@ class AircraftTracker:
         self._cpr: dict[str, dict[bool, tuple[float, int, int]]] = {}
         self._last_now: float | None = None
 
-    def update(self, message: AdsbMessage, now: float) -> Aircraft:
+    def update(
+        self, message: AdsbMessage, now: float, *, signal_dbfs: float | None = None
+    ) -> Aircraft:
         """!
         @brief Merge one decoded ADS-B message into an aircraft track.
         @param self The aircraft tracker.
         @param message Decoded ADS-B message.
         @param now Monotonic observation time.
+        @param signal_dbfs Optional relative received pulse power.
         @return Updated aircraft state.
         """
         self._check_time(now)
@@ -76,6 +82,12 @@ class AircraftTracker:
             current,
             last_seen=now,
             message_count=current.message_count + 1,
+            signal_dbfs=signal_dbfs
+            if signal_dbfs is not None and isfinite(signal_dbfs)
+            else current.signal_dbfs,
+            selected_heading_deg=message.selected_heading_deg
+            if message.selected_heading_deg is not None
+            else current.selected_heading_deg,
             gnss_altitude_m=message.gnss_altitude_m
             if message.gnss_altitude_m is not None
             else current.gnss_altitude_m,
