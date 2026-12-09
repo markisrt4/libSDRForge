@@ -7,6 +7,8 @@ doxygen_root = "src/sdrforge"
 termux_no_deps = true
 
 [documentation]
+interface_contracts = true
+doxygen_docstrings = true
 markdown_links = true
 mermaid_legends = true
 mermaid_legend_class = "forge-diagram-legend"
