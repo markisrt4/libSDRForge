@@ -84,3 +84,6 @@ Work on a feature branch. Explain what changed, how to reproduce it,
 which checks passed and which ones need hardware or a live service.
 Remove private data and credentials from logs, preserve existing license
 notices, and follow [AGENTS.md](AGENTS.md) for repository-specific checks.
+
+After provisioning and pushing the reviewed branch, use `ci/forge open-pr --draft`
+to find an existing pull request or create a draft.

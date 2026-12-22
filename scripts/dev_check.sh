@@ -15,23 +15,24 @@ fi
 unset PYTHONPATH PYTHONHOME
 export PYTHONNOUSERSITE=1
 source .venv-quality/bin/activate
-if ! python -I -c 'from importlib.metadata import version; assert version("forge-ci") == "0.8.0"' 2>/dev/null; then
+expected=$(bash scripts/install_forge_ci.sh --version) || exit 1
+if [[ ! -x .venv-quality/bin/forge-ci || $(python -I -c 'from importlib.metadata import version; print(version("forge-ci"))' 2>/dev/null) != "$expected" ]]; then
     bash scripts/install_forge_ci.sh || exit 1
 fi
 python -c 'from pathlib import Path; import sdrforge; p = Path(sdrforge.__file__).resolve(); print(p); assert p.is_relative_to(Path("src").resolve()), "Not importing checkout"' || exit 1
 case "$mode" in
-    --lint) exec forge-ci check -- "$@" ;;
-    --format) exec forge-ci fix -- "$@" ;;
-    --types) exec forge-ci types ;;
-    --test) exec forge-ci test -- -q "$@" ;;
-    --build) exec forge-ci build ;;
-    --docstrings) exec forge-ci docs ;;
-    --docs) mkdir -p build/doxygen && exec forge-ci docs-build ;;
+    --lint) exec ci/forge check -- "$@" ;;
+    --format) exec ci/forge fix -- "$@" ;;
+    --types) exec ci/forge types ;;
+    --test) exec ci/forge test -- -q "$@" ;;
+    --build) exec ci/forge build ;;
+    --docstrings) exec ci/forge docs ;;
+    --docs) mkdir -p build/doxygen && exec ci/forge docs-build ;;
     --all)
         rc=0
-        forge-ci check -- "$@" || rc=1
-        forge-ci types || rc=1
-        forge-ci docs || rc=1
+        ci/forge check -- "$@" || rc=1
+        ci/forge types || rc=1
+        ci/forge docs || rc=1
         exit "$rc"
         ;;
 esac
