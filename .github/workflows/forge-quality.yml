@@ -33,16 +33,9 @@ jobs:
           QUALITY_SKIP_DOXYGEN: ${{ matrix.python-version != '3.13' && '1' || '0' }}
         run: bash scripts/setup_quality_env.sh
       - name: Shared static validation
-        run: |
-          source .venv-quality/bin/activate
-          forge-ci check
-          forge-ci types
-          forge-ci docs
-          forge-ci size
+        run: ci/forge static
       - name: Unit tests
-        run: |
-          source .venv-quality/bin/activate
-          forge-ci test -- --junitxml=test-results.xml
+        run: ci/forge test -- --junitxml=test-results.xml
       - name: Upload JUnit report
         if: always()
         uses: actions/upload-artifact@v7
@@ -54,9 +47,7 @@ jobs:
         if: matrix.python-version == '3.13'
         run: bash scripts/dev_check.sh --docs
       - name: Build distributions
-        run: |
-          source .venv-quality/bin/activate
-          forge-ci build
+        run: ci/forge build
       - name: Upload distributions
         if: success()
         uses: actions/upload-artifact@v7

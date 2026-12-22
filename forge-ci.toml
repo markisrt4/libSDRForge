@@ -1,7 +1,6 @@
 schema_version = 1
 policy_version = 1
 language = "python"
-doxygen_root = "src/sdrforge"
 
 [environment]
 termux_no_deps = true
