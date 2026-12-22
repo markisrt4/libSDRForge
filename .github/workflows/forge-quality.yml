@@ -15,4 +15,4 @@ concurrency:
 
 jobs:
   quality:
-    uses: markisrt4/ForgeMetalWare/.github/workflows/locked-python-validation.yml@4b6141fc348b4c9ce0fe0fd94ce3376e2f60eef3
+    uses: markisrt4/ForgeMetalWare/.github/workflows/locked-python-validation.yml@6f7ca09f4483db81ec4944bd31a1800bbfa87ba1
