@@ -1,0 +1,2 @@
+# Preserve unified-diff context, indentation and mail patch separators.
+patches/rtl-sdr-termux-usb-fd.patch -whitespace
